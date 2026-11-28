@@ -80,6 +80,12 @@ button{font-family:inherit;cursor:pointer}
   color:#FFC2C2;font-size:13px;line-height:1.5;text-align:center;
 }
 .supply-stop-banner strong{display:block;color:#FF7373;font-size:14px;margin-bottom:4px}
+.task-lock-banner{
+  display:none;width:100%;padding:13px 15px;border-radius:15px;
+  background:rgba(245,197,66,.1);border:1px solid var(--gold-border);
+  color:#FFE8A3;font-size:12px;line-height:1.5;text-align:center;
+}
+.task-lock-banner.active{display:block}
 .balance-card{
   width:100%;padding:23px 18px;border-radius:20px;text-align:center;
   background:var(--card);border:1px solid var(--gold-border);
@@ -187,6 +193,7 @@ button{font-family:inherit;cursor:pointer}
 .task-btn.claim-ready{background:var(--green);color:#080D18}
 .task-btn.claimed{background:rgba(34,197,139,.14);color:var(--green)}
 .task-btn.cooldown{background:rgba(245,197,66,.14);color:var(--gold);border:1px solid var(--gold-border)}
+.task-btn.locked-verify{background:rgba(239,68,68,.16);color:#FF8E8E;border:1px solid rgba(239,68,68,.35)}
 .join-confirm-label{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--blue2);cursor:pointer;user-select:none}
 .join-confirm-label input{accent-color:var(--green);cursor:pointer}
 .copy-box{
@@ -201,8 +208,16 @@ button{font-family:inherit;cursor:pointer}
   display:flex;align-items:center;gap:14px;padding:18px;
   background:var(--card);border:1px solid var(--border);border-radius:18px;
 }
-.profile-avatar{width:55px;height:55px;border-radius:16px}
-.profile-name{font-size:16px;font-weight:800;color:var(--gold);margin-bottom:5px}
+.profile-avatar{width:55px;height:55px;border-radius:16px;flex-shrink:0}
+.profile-meta{flex:1;min-width:0}
+.profile-name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+.profile-name{font-size:16px;font-weight:800;color:var(--gold);overflow-wrap:anywhere}
+.joined-badge{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:4px 9px;border-radius:999px;
+  background:rgba(22,119,255,.14);border:1px solid var(--blue-border);
+  color:var(--blue2);font-size:10px;font-weight:700;white-space:nowrap;
+}
 .profile-username{color:var(--blue2);font-size:12px}
 .id-pair-card{
   width:100%;padding:16px;background:var(--card);
@@ -366,8 +381,10 @@ button{font-family:inherit;cursor:pointer}
   background:var(--card);border:1px solid var(--border);border-radius:15px;
   padding:14px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px;
 }
-.team-member-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.team-member-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.team-member-name-wrap{display:flex;flex-direction:column;gap:4px;min-width:0}
 .team-member-name{font-size:14px;font-weight:800;overflow-wrap:anywhere;color:#FFF}
+.team-member-joined{font-size:10px;color:var(--blue2);font-weight:600}
 .team-member-info{color:var(--muted);font-size:11px;overflow-wrap:anywhere;line-height:1.5}
 .team-copy-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .team-copy-btn{
@@ -435,8 +452,8 @@ button{font-family:inherit;cursor:pointer}
     </div>
     <div class="balance-card">
         <div class="balance-label">Total MTR Balance</div>
-        <div class="balance-amount"><span id="totalBalance">0.00000000</span> <small>MTR</small></div>
-        <div class="mining-rate" id="miningRateText">Connect wallet to begin</div>
+        <div class="balance-amount"><span id="totalBalance">0.00</span> <small>MTR</small></div>
+        <div class="mining-rate" id="miningRateText">Loading mining engine...</div>
     </div>
     <div class="coin-area" id="coinArea">
         <div class="coin-wrapper">
@@ -446,11 +463,11 @@ button{font-family:inherit;cursor:pointer}
                 <div class="coin-sub">MASTER</div>
             </div>
         </div>
-        <p class="session-text" id="sessionStatusText">Session mined: <strong><span id="sessionMined">0.00000000</span> MTR</strong></p>
+        <p class="session-text" id="sessionStatusText">Session mined: <strong><span id="sessionMined">0.00</span> MTR</strong></p>
         <button class="main-btn btn-connect" id="actionBtn" onclick="handleMainAction()">CONNECT WALLET</button>
     </div>
     <div class="info-grid">
-        <div class="info-box"><div class="info-icon">⚡</div><div class="info-label">Mining Status</div><div class="info-value" id="miningStatus">Inactive</div></div>
+        <div class="info-box"><div class="info-icon">⚡</div><div class="info-label">Mining Status</div><div class="info-value" id="miningStatus">Ready</div></div>
         <div class="info-box"><div class="info-icon">👥</div><div class="info-label">Direct Referrals</div><div class="info-value" id="miniRefCount">0</div></div>
     </div>
     <div class="list-card">
@@ -468,7 +485,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="balance-card">
         <div class="balance-label" id="myRankLabel">Your Global Token Rank</div>
         <div class="balance-amount" id="myRank">#--</div>
-        <div class="mining-rate" id="myRankBalance">0.00000000 MTR</div>
+        <div class="mining-rate" id="myRankBalance">0.00 MTR</div>
     </div>
     <div id="liveLeaderboardList"><div class="empty-state">Loading leaderboard...</div></div>
 </section>
@@ -477,7 +494,10 @@ button{font-family:inherit;cursor:pointer}
     <div class="balance-card">
         <div class="balance-label">Task Rewards</div>
         <div class="balance-amount">Earn MTR</div>
-        <div class="mining-rate">Join Telegram channel/group first → confirm join → tap Claim</div>
+        <div class="mining-rate">Verified users only • Complete tasks to claim MTR</div>
+    </div>
+    <div class="task-lock-banner" id="taskVerifyLockBanner">
+        🔒 <strong>Account Verification Required:</strong> You must verify your account first to start or complete tasks and claim rewards.
     </div>
     <div id="dynamicTasksList"><div class="empty-state">Loading tasks...</div></div>
 </section>
@@ -493,7 +513,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="target-progress" id="refTargetBox">🎯 Loading referral milestones...</div>
         <div style="margin-top:16px">
             <div class="balance-label">Claimable Referral Reward</div>
-            <div class="balance-amount" style="font-size:24px"><span id="refRewardBalance">0.00000000</span> <small>MTR</small></div>
+            <div class="balance-amount" style="font-size:24px"><span id="refRewardBalance">0.00</span> <small>MTR</small></div>
         </div>
         <button class="main-btn btn-gold" id="claimRefBtn" onclick="claimRefReward()">CLAIM REWARD</button>
     </div>
@@ -515,9 +535,15 @@ button{font-family:inherit;cursor:pointer}
     <div class="section-heading"><span>👤</span> My Profile</div>
     <div class="profile-card">
         <div class="avatar profile-avatar" id="profileAvatar">M</div>
-        <div><div class="profile-name" id="profileName">Master Miner</div><div class="profile-username" id="profileUsername">@username</div></div>
+        <div class="profile-meta">
+            <div class="profile-name-row">
+                <div class="profile-name" id="profileName">Master Miner</div>
+                <span class="joined-badge" id="profileJoinedBadge">🕒 Joined: --</span>
+            </div>
+            <div class="profile-username" id="profileUsername">@username</div>
+        </div>
     </div>
-    <button class="main-btn btn-gold" onclick="openTeamScreen()">👥 MY TEAM (ALL LEVELS)</button>
+    <button class="main-btn btn-gold" onclick="openTeamScreen()">👥 MY TEAM (UNLIMITED LEVELS)</button>
     <div class="id-pair-card">
         <div class="task-icon">🆔</div>
         <div class="id-pair-content">
@@ -544,7 +570,7 @@ button{font-family:inherit;cursor:pointer}
             </div>
         </div>
     </div>
-    <div class="list-card"><div class="list-left"><div class="task-icon">💰</div><div><div class="list-sub">Total Balance</div><div class="list-title" id="profileBalance">0.00000000 MTR</div></div></div></div>
+    <div class="list-card"><div class="list-left"><div class="task-icon">💰</div><div><div class="list-sub">Total Balance</div><div class="list-title" id="profileBalance">0.00 MTR</div></div></div></div>
     <button class="main-btn btn-gold" id="toggleWithdrawBtn" onclick="toggleWithdrawBox()">📤 WITHDRAW MTR</button>
     <div class="withdraw-closed-card" id="withdrawClosedCard">
         <div class="withdraw-closed-title">🔒 Withdrawals Currently Paused</div>
@@ -565,7 +591,7 @@ button{font-family:inherit;cursor:pointer}
 <div class="team-screen" id="teamScreen">
     <div class="team-header">
         <button class="back-btn" onclick="closeTeamScreen()">← Back</button>
-        <strong style="color:var(--gold)">👥 MY TEAM (ALL LEVELS)</strong>
+        <strong style="color:var(--gold)">👥 MY TEAM (UNLIMITED)</strong>
         <button class="back-btn" onclick="loadMyTeam(true)">↻ Refresh</button>
     </div>
     <div class="team-body">
@@ -574,7 +600,7 @@ button{font-family:inherit;cursor:pointer}
             <div class="team-stat"><span>Levels</span><strong id="teamLevels">0</strong></div>
             <div class="team-stat"><span>Verified</span><strong id="teamVerified">0</strong></div>
         </div>
-        <input type="search" id="teamSearchInput" class="team-search" placeholder="Search by Telegram ID, Username, Name or Level..." oninput="searchTeamMembers()">
+        <input type="search" id="teamSearchInput" class="team-search" placeholder="Search by Telegram ID, Username, Name, Date or Level..." oninput="searchTeamMembers()">
         <div class="team-search-results" id="teamSearchInfo">Search your team across all levels</div>
         <div id="teamMembersContainer"><div class="empty-state">Open to load team members.</div></div>
     </div>
@@ -637,7 +663,7 @@ button{font-family:inherit;cursor:pointer}
 <script>
 "use strict";
 
-/* ================= PROFESSIONAL TOAST & MODAL (NO BROWSER ALERT) ================= */
+/* ================= TOAST & MODAL ================= */
 let mtrToastTimer = null;
 
 function showToast(message, type = "success") {
@@ -769,6 +795,44 @@ incomingReferral = decodeURIComponent(incomingReferral);
 incomingReferral = "";
 }
 
+/* ================= FAST LOCAL CACHE HELPERS ================= */
+const CACHE_PREFIX = "mtr_fast_v2_" + userId + "_";
+
+function readCache(key, fallback = null) {
+try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key);
+    if (raw === null) return fallback;
+    return JSON.parse(raw);
+} catch (e) {
+    return fallback;
+}
+}
+
+function writeCache(key, value) {
+try {
+    localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(value));
+} catch (e) {}
+}
+
+function readCachedAccountVerified() {
+try {
+return localStorage.getItem("mtr_acc_ver_" + userId) === "1" || readCache("verified", false) === true;
+} catch (e) {
+return false;
+}
+}
+
+function writeCachedAccountVerified(val) {
+try {
+if (val === true) {
+localStorage.setItem("mtr_acc_ver_" + userId, "1");
+} else {
+localStorage.removeItem("mtr_acc_ver_" + userId);
+}
+writeCache("verified", val === true);
+} catch (e) {}
+}
+
 /* ================= USER STATE ================= */
 let walletConnected = false;
 let connectedWalletAddress = "";
@@ -776,46 +840,27 @@ let connectedWalletRawAddress = "";
 let isFailWallet = false;
 let failWalletOwnerId = "";
 
-let verifiedWalletRaw = "";
-let verifiedWalletAddress = "";
+let verifiedWalletRaw = readCache("verifiedWalletRaw", "");
+let verifiedWalletAddress = readCache("verifiedWalletAddress", "");
 let pendingWalletRaw = "";
 let pendingWalletAddress = "";
-let lastKnownVerifiedWalletRaw = "";
-let lastKnownVerifiedWalletAddress = "";
-let hasAccountVerifiedFlag = false;
+let lastKnownVerifiedWalletRaw = verifiedWalletRaw;
+let lastKnownVerifiedWalletAddress = verifiedWalletAddress;
 
-function readCachedAccountVerified() {
-try {
-return localStorage.getItem("mtr_acc_ver_" + userId) === "1";
-} catch (e) {
-return false;
-}
-}
-
-function writeCachedAccountVerified(val) {
-hasAccountVerifiedFlag = val === true;
-try {
-if (val === true) {
-localStorage.setItem("mtr_acc_ver_" + userId, "1");
-} else {
-localStorage.removeItem("mtr_acc_ver_" + userId);
-}
-} catch (e) {}
-}
-
-let isVerified = false;
+let isVerified = readCachedAccountVerified();
 let isVerificationPending = false;
 let isBanned = false;
 
-let totalBalance = 0;
-let refRewardBalance = 0;
-let claimedTargets = [];
+let totalBalance = Number(readCache("balance", 0) || 0);
+let refRewardBalance = Number(readCache("refReward", 0) || 0);
+let claimedTargets = Array.isArray(readCache("claimedTargets", [])) ? readCache("claimedTargets", []) : [];
 let currentVerifiedReferrals = 0;
+let joinedAtMs = Number(readCache("joinedAtMs", 0) || 0);
 
-let completedTasks = {};
-let visitedTasks = {};
-let joinedTasks = {};
-let taskClaimTimes = {};
+let completedTasks = readCache("tasks", {}) || {};
+let visitedTasks = readCache("visitedTasks", {}) || {};
+let joinedTasks = readCache("joinedTasks", {}) || {};
+let taskClaimTimes = readCache("taskClaimTimes", {}) || {};
 
 let userLoaded = false;
 let walletStatusSequence = 0;
@@ -827,11 +872,9 @@ let claimActivities = [];
 let withdrawActivities = [];
 let historyListenersStarted = false;
 
-let miningStartTime = 0;
-let miningEndTime = 0;
-let lastClaimTime = 0;
-let miningPausedAtMs = 0;
-let isMiningPausedForWallet = false;
+let miningStartTime = Number(readCache("miningStartTime", 0) || 0);
+let miningEndTime = Number(readCache("miningEndTime", 0) || 0);
+let lastClaimTime = Number(readCache("lastClaimTime", 0) || 0);
 
 let allTeamMembers = [];
 let teamLoading = false;
@@ -843,7 +886,27 @@ let activeTabName = "mine";
 let leaderboardMode = "token";
 let leaderboardRawDocs = [];
 
+const cachedSettings = readCache("settings_cfg", null);
+if (cachedSettings && typeof cachedSettings === "object") {
+    if (cachedSettings.miningRatePerHour > 0) {
+        miningRatePerHour = cachedSettings.miningRatePerHour;
+        miningRatePerSec = miningRatePerHour / 3600;
+    }
+    if (cachedSettings.verifyFeeAmount > 0) {
+        verifyFeeAmount = cachedSettings.verifyFeeAmount;
+    }
+    if (cachedSettings.adminWallet) {
+        ADMIN_WALLET_ADDRESS = cachedSettings.adminWallet;
+    }
+}
+
 /* ================= HELPERS ================= */
+function formatMtr(amount, decimals = 2) {
+const num = Number(amount);
+if (!Number.isFinite(num)) return (0).toFixed(decimals);
+return num.toFixed(decimals);
+}
+
 function escapeHTML(value) {
 return String(value).replace(/[&<>"']/g, function(char) {
 return {
@@ -854,6 +917,47 @@ return {
 "'": "&#39;"
 }[char];
 });
+}
+
+function getTimestampMs(value) {
+if (!value) return 0;
+if (typeof value === "number") return value > 0 ? value : 0;
+if (typeof value === "string") {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+if (typeof value.toMillis === "function") return value.toMillis();
+if (typeof value.seconds === "number") return value.seconds * 1000;
+return 0;
+}
+
+function formatDateTimeLabel(ms, fallback = "Just now") {
+if (!ms || ms <= 0) return fallback;
+try {
+    const dt = new Date(ms);
+    const datePart = dt.toLocaleDateString([], {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+    const timePart = dt.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit"
+    });
+    return `${datePart} • ${timePart}`;
+} catch (e) {
+    return fallback;
+}
+}
+
+function formatJoinedDateTime(ms) {
+return "Joined: " + formatDateTimeLabel(ms, "Just now");
+}
+
+function updateJoinedDateTimeUI() {
+const badge = document.getElementById("profileJoinedBadge");
+if (!badge) return;
+badge.textContent = "🕒 " + formatJoinedDateTime(joinedAtMs);
 }
 
 function extractAdminWalletAddress(data = {}) {
@@ -1043,19 +1147,6 @@ const friendly = String(friendlyAddress || "").trim();
 return friendly ? friendly.replace(/[^a-zA-Z0-9_-]/g, "_") : "";
 }
 
-function doesWalletMatch(rawA, friendlyA, rawB, friendlyB) {
-const rA = String(rawA || "").trim().toLowerCase();
-const fA = String(friendlyA || "").trim();
-const rB = String(rawB || "").trim().toLowerCase();
-const fB = String(friendlyB || "").trim();
-
-if (rA && rB && rA === rB) return true;
-if (fA && fB && fA === fB) return true;
-if (rA && fB && rawToFriendlyAddress(rA, false) === fB) return true;
-if (fA && rB && fA === rawToFriendlyAddress(rB, false)) return true;
-return false;
-}
-
 async function checkWalletAlreadyVerifiedByOther(rawAddress, friendlyAddress) {
 const key = normalizeWalletKey(rawAddress, friendlyAddress);
 if (!key) {
@@ -1071,15 +1162,13 @@ try {
             return { blocked: true, ownerId: owner };
         }
     }
-} catch (e) {
-    console.warn("verifiedWallets lookup skipped/error:", e);
-}
+} catch (e) {}
 
 try {
     if (rawAddress) {
         const rawSnap = await db.collection("users")
             .where("verifiedWalletRaw", "==", rawAddress)
-            .limit(5)
+            .limit(2)
             .get();
 
         for (const docSnap of rawSnap.docs) {
@@ -1092,7 +1181,7 @@ try {
     if (friendlyAddress) {
         const friendlySnap = await db.collection("users")
             .where("verifiedWalletAddress", "==", friendlyAddress)
-            .limit(5)
+            .limit(2)
             .get();
 
         for (const docSnap of friendlySnap.docs) {
@@ -1101,9 +1190,7 @@ try {
             }
         }
     }
-} catch (e) {
-    console.warn("users verifiedWallet lookup skipped/error:", e);
-}
+} catch (e) {}
 
 return { blocked: false, ownerId: "" };
 }
@@ -1136,76 +1223,48 @@ await db.runTransaction(async transaction => {
 });
 }
 
-async function isCurrentWalletVerifiedForUser(rawAddress, friendlyAddress) {
-if (!rawAddress && !friendlyAddress) return false;
-if (!verifiedWalletRaw && !verifiedWalletAddress) return false;
-if (!doesWalletMatch(rawAddress, friendlyAddress, verifiedWalletRaw, verifiedWalletAddress)) {
-return false;
-}
-
-const key = normalizeWalletKey(rawAddress, friendlyAddress);
-if (!key) return false;
-
-try {
-    const walletDoc = await db.collection("verifiedWallets").doc(key).get();
-    if (walletDoc.exists) {
-        const wData = walletDoc.data() || {};
-        if (wData.active === false) return false;
-        if (wData.ownerUserId && wData.ownerUserId !== userId) return false;
-        return true;
-    }
-} catch (e) {
-    console.warn("Wallet registry check error:", e);
-}
-
-return true;
-}
-
 function evaluateWalletVerificationState(data = {}, activeRaw = "", activeFriendly = "") {
 const docVerifiedRaw = String(data.verifiedWalletRaw || "").trim();
 const docVerifiedAddr = String(data.verifiedWalletAddress || "").trim();
 
 if (docVerifiedRaw) {
     lastKnownVerifiedWalletRaw = docVerifiedRaw;
+    writeCache("verifiedWalletRaw", docVerifiedRaw);
 }
 if (docVerifiedAddr) {
     lastKnownVerifiedWalletAddress = docVerifiedAddr;
+    writeCache("verifiedWalletAddress", docVerifiedAddr);
 }
 
-verifiedWalletRaw = docVerifiedRaw;
-verifiedWalletAddress = docVerifiedAddr;
+verifiedWalletRaw = docVerifiedRaw || lastKnownVerifiedWalletRaw;
+verifiedWalletAddress = docVerifiedAddr || lastKnownVerifiedWalletAddress;
 
 pendingWalletRaw = String(data.verificationWalletRaw || data.pendingWalletRaw || "").trim();
 pendingWalletAddress = String(data.verificationWalletAddress || data.pendingWalletAddress || "").trim();
 
-hasAccountVerifiedFlag = data.verified === true;
-writeCachedAccountVerified(hasAccountVerifiedFlag);
-
-if (isFailWallet || !walletConnected || (!activeRaw && !activeFriendly)) {
+if (isFailWallet) {
     isVerified = false;
     isVerificationPending = false;
+    writeCachedAccountVerified(false);
     return;
 }
 
-const matchesVerifiedWallet =
-    data.verified === true &&
-    Boolean(verifiedWalletRaw || verifiedWalletAddress) &&
-    doesWalletMatch(activeRaw, activeFriendly, verifiedWalletRaw, verifiedWalletAddress);
-
-if (matchesVerifiedWallet) {
+const confirmedVerified = data.verified === true || readCachedAccountVerified() === true;
+if (confirmedVerified) {
+    if (activeRaw && !verifiedWalletRaw) verifiedWalletRaw = activeRaw;
+    if (activeFriendly && !verifiedWalletAddress) verifiedWalletAddress = activeFriendly;
     isVerified = true;
     isVerificationPending = false;
+    writeCachedAccountVerified(true);
     return;
 }
 
 isVerified = false;
-isVerificationPending =
-    data.verificationPending === true &&
-    doesWalletMatch(activeRaw, activeFriendly, pendingWalletRaw, pendingWalletAddress);
+isVerificationPending = data.verificationPending === true;
 }
 
 function computeClaimableMined(nowMs = Date.now(), startTs = miningStartTime, endTs = miningEndTime, claimTs = lastClaimTime) {
-if (!walletConnected || !isVerified) {
+if (!isVerified) {
     return 0;
 }
 const baseTs = claimTs > 0 ? claimTs : startTs;
@@ -1215,68 +1274,6 @@ if (!baseTs || baseTs <= 0 || miningRatePerSec <= 0) {
 const effectiveNow = endTs > 0 ? Math.min(nowMs, endTs) : nowMs;
 const elapsedSec = Math.max(0, (effectiveNow - baseTs) / 1000);
 return elapsedSec * miningRatePerSec;
-}
-
-async function pauseOrResumeMiningForWalletState(shouldPause, nowMs = Date.now()) {
-if (!userLoaded || isBanned) return;
-const userRef = db.collection("users").doc(userId);
-
-try {
-    await db.runTransaction(async transaction => {
-        const snap = await transaction.get(userRef);
-        if (!snap.exists) return;
-        const data = snap.data() || {};
-
-        let curStart = Number(data.miningStartTime || 0);
-        let curEnd = Number(data.miningEndTime || 0);
-        let curClaim = Number(data.lastClaimTime || curStart || 0);
-        let curPausedAt = Number(data.miningPausedAt || 0);
-        let curPausedFlag = data.miningPaused === true;
-
-        if (shouldPause) {
-            if (curStart > 0 && !curPausedFlag) {
-                const effectiveNow = curEnd > 0 ? Math.min(nowMs, curEnd) : nowMs;
-                curPausedAt = Math.max(curClaim || curStart, effectiveNow);
-                curPausedFlag = true;
-
-                transaction.set(userRef, {
-                    miningPaused: true,
-                    miningPausedAt: curPausedAt
-                }, { merge: true });
-            }
-            isMiningPausedForWallet = curPausedFlag || isMiningPausedForWallet;
-            miningPausedAtMs = curPausedAt || miningPausedAtMs;
-        } else {
-            if (curStart > 0 && curPausedFlag && curPausedAt > 0) {
-                const pausedDuration = Math.max(0, nowMs - curPausedAt);
-                if (curClaim > 0) curClaim += pausedDuration;
-                if (curStart > 0) curStart += pausedDuration;
-                if (curEnd > 0) curEnd += pausedDuration;
-
-                transaction.set(userRef, {
-                    miningStartTime: curStart,
-                    miningEndTime: curEnd,
-                    lastClaimTime: curClaim,
-                    miningPaused: false,
-                    miningPausedAt: 0
-                }, { merge: true });
-            } else if (curPausedFlag) {
-                transaction.set(userRef, {
-                    miningPaused: false,
-                    miningPausedAt: 0
-                }, { merge: true });
-            }
-
-            miningStartTime = curStart;
-            miningEndTime = curEnd;
-            lastClaimTime = curClaim;
-            isMiningPausedForWallet = false;
-            miningPausedAtMs = 0;
-        }
-    });
-} catch (e) {
-    console.warn("Mining pause/resume sync skipped:", e);
-}
 }
 
 function setAvatar(element) {
@@ -1297,6 +1294,7 @@ document.getElementById("headerUserName").textContent = userName;
 document.getElementById("profileName").textContent = userName;
 document.getElementById("profileUsername").textContent = userUsername;
 document.getElementById("profileTelegramId").textContent = telegramIdNumber;
+updateJoinedDateTimeUI();
 
 setAvatar(document.getElementById("headerAvatar"));
 setAvatar(document.getElementById("profileAvatar"));
@@ -1366,13 +1364,18 @@ return (
     tonConnectUI?.wallet?.account?.address ||
     tonConnectUI?.account?.address ||
     connectedWalletRawAddress ||
+    verifiedWalletRaw ||
+    lastKnownVerifiedWalletRaw ||
     ""
 );
 }
 
 function getLiveWalletAddress() {
 const raw = getLiveWalletRawAddress();
-return raw ? rawToFriendlyAddress(raw, false) : (connectedWalletAddress || "");
+if (raw) {
+    return /^(-?\d+):([0-9a-fA-F]{64})$/.test(raw) ? rawToFriendlyAddress(raw, false) : raw;
+}
+return connectedWalletAddress || verifiedWalletAddress || lastKnownVerifiedWalletAddress || "";
 }
 
 async function applyConnectedWalletState(newRaw, newFriendly, sequence) {
@@ -1399,37 +1402,30 @@ try {
         failWalletOwnerId = conflict.ownerId;
         isVerified = false;
         isVerificationPending = false;
+        writeCachedAccountVerified(false);
 
         try {
             if (tonConnectUI?.wallet) {
                 await tonConnectUI.disconnect();
             }
-        } catch (e) {
-            console.warn("Auto disconnect on fail wallet:", e);
-        }
-
-        await pauseOrResumeMiningForWalletState(true, Date.now());
+        } catch (e) {}
 
         if (userLoaded) {
-            try {
-                await db.collection("users").doc(userId).set({
-                    walletConnected: false,
-                    walletAddress: "",
-                    walletRawAddress: "",
-                    lastFailWallet: newFriendly || newRaw
-                }, { merge: true });
-            } catch (e) {
-                console.error("Fail wallet sync error:", e);
-            }
+            db.collection("users").doc(userId).set({
+                walletConnected: false,
+                walletAddress: "",
+                walletRawAddress: "",
+                verified: false,
+                lastFailWallet: newFriendly || newRaw
+            }, { merge: true }).catch(() => {});
         }
 
         updateUI();
+        if (activeTabName === "tasks") renderTasksList();
         showNotice("This wallet is already verified on another account.", "Wallet Conflict");
         return;
     }
-} catch (e) {
-    console.warn("Conflict check skipped:", e);
-}
+} catch (e) {}
 
 if (userLoaded) {
     try {
@@ -1441,12 +1437,6 @@ if (userLoaded) {
         if (isBanned) return;
 
         evaluateWalletVerificationState(data, newRaw, connectedWalletAddress);
-        if (isVerified) {
-            const stillValid = await isCurrentWalletVerifiedForUser(newRaw, connectedWalletAddress);
-            if (!stillValid) {
-                isVerified = false;
-            }
-        }
 
         const payload = {
             walletConnected: true,
@@ -1456,15 +1446,15 @@ if (userLoaded) {
             verificationPending: isVerificationPending
         };
 
-        await db.collection("users").doc(userId).set(payload, { merge: true });
-
-        if (isVerified) {
-            await pauseOrResumeMiningForWalletState(false, Date.now());
-        } else {
-            await pauseOrResumeMiningForWalletState(true, Date.now());
+        if (isVerified && !data.verifiedWalletRaw && !data.verifiedWalletAddress) {
+            payload.verifiedWalletRaw = connectedWalletRawAddress;
+            payload.verifiedWalletAddress = connectedWalletAddress;
         }
 
+        await db.collection("users").doc(userId).set(payload, { merge: true });
+
         updateUI();
+        if (activeTabName === "tasks") renderTasksList();
         showToast("Wallet connected", "success");
     } catch (e) {
         console.error("Wallet restore error:", e);
@@ -1474,8 +1464,9 @@ if (userLoaded) {
 }
 }
 
+function initTonConnectFast() {
 try {
-if (window.TON_CONNECT_UI?.TonConnectUI) {
+if (window.TON_CONNECT_UI?.TonConnectUI && !tonConnectUI) {
 tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
     manifestUrl: "https://mtrdex-app.vercel.app/tonconnect-manifest.json",
     actionsConfiguration: {
@@ -1513,21 +1504,14 @@ tonConnectUI.onStatusChange(async wallet => {
         walletConnected = false;
         connectedWalletAddress = "";
         connectedWalletRawAddress = "";
-        isVerified = false;
-        isVerificationPending = false;
-
-        await pauseOrResumeMiningForWalletState(true, Date.now());
 
         if (userLoaded) {
-            try {
-                await db.collection("users").doc(userId).set({
-                    walletConnected: false,
-                    walletAddress: "",
-                    walletRawAddress: ""
-                }, { merge: true });
-            } catch (e) {
-                console.error("Wallet disconnect sync error:", e);
-            }
+            db.collection("users").doc(userId).set({
+                walletConnected: false,
+                walletAddress: "",
+                walletRawAddress: "",
+                verified: isVerified
+            }, { merge: true }).catch(() => {});
         }
 
         updateUI();
@@ -1544,6 +1528,7 @@ tonConnectUI.onStatusChange(async wallet => {
 } catch (e) {
 console.error("TonConnect init error:", e);
 }
+}
 
 async function handleWalletClick() {
 if (isBanned) return;
@@ -1555,6 +1540,10 @@ if (isFailWallet) {
 }
 
 if (!tonConnectUI) {
+    initTonConnectFast();
+}
+
+if (!tonConnectUI) {
     showNotice("TON Connect is unavailable. Please reload the mini-app.", "Connection Error");
     return;
 }
@@ -1563,20 +1552,6 @@ const liveAddress = getLiveWalletAddress();
 
 if (liveAddress && walletConnected) {
     const liveRaw = getLiveWalletRawAddress();
-    const conflict = await checkWalletAlreadyVerifiedByOther(liveRaw, liveAddress);
-    if (conflict.blocked) {
-        isFailWallet = true;
-        failWalletOwnerId = conflict.ownerId;
-        walletConnected = false;
-        connectedWalletAddress = "";
-        connectedWalletRawAddress = "";
-        isVerified = false;
-        isVerificationPending = false;
-        updateUI();
-        showNotice("This wallet is already verified on another account.", "Wallet Conflict");
-        return;
-    }
-
     walletConnected = true;
     connectedWalletRawAddress = liveRaw;
     connectedWalletAddress = liveAddress;
@@ -1614,15 +1589,12 @@ try {
     connectedWalletRawAddress = "";
     isFailWallet = false;
     failWalletOwnerId = "";
-    isVerified = false;
-    isVerificationPending = false;
-
-    await pauseOrResumeMiningForWalletState(true, Date.now());
 
     await db.collection("users").doc(userId).set({
         walletConnected: false,
         walletAddress: "",
-        walletRawAddress: ""
+        walletRawAddress: "",
+        verified: isVerified
     }, { merge: true });
 
     closeWalletModal();
@@ -1778,23 +1750,9 @@ try {
     referrerCode = userData.referredByReferralCode || "";
     isMasterOwnerAccount = userData.isMasterOwner === true;
 
-    if (referrerId && !referrerCode) {
-        const ownerSnap = await db.collection("users").doc(referrerId).get();
-
-        if (ownerSnap.exists) {
-            referrerCode = ownerSnap.data().referralCode || "";
-
-            await userRef.set({
-                referredByReferralCode: referrerCode
-            }, { merge: true });
-        }
-    }
-
     updateReferralCodeUI();
 } catch (error) {
     console.error("Referral code setup error:", error);
-    document.getElementById("myReferralCode").textContent =
-        "Code unavailable. Please check permissions.";
 }
 }
 
@@ -1837,10 +1795,8 @@ if (candidateDownlineUid === currentUserUid) return true;
 
 let frontier = [currentUserUid];
 const visited = new Set([currentUserUid]);
-let depth = 0;
 
-while (frontier.length > 0 && depth < 30) {
-    depth++;
+while (frontier.length > 0) {
     const nextFrontier = [];
 
     for (let i = 0; i < frontier.length; i += 30) {
@@ -2038,7 +1994,7 @@ try {
 }
 }
 
-/* ================= VERIFICATION (FIXED) ================= */
+/* ================= VERIFICATION ================= */
 async function verifyAccountWithFee() {
 if (isBanned || isVerifyingFee) return;
 
@@ -2048,7 +2004,11 @@ if (isFailWallet) {
     return;
 }
 
-if (!walletConnected || !tonConnectUI) {
+if (!tonConnectUI) {
+    initTonConnectFast();
+}
+
+if (!walletConnected && !getLiveWalletAddress()) {
     showToast("Connect your wallet first", "warn");
     await handleWalletClick();
     return;
@@ -2066,21 +2026,18 @@ if (conflict.blocked) {
     connectedWalletRawAddress = "";
     isVerified = false;
     isVerificationPending = false;
+    writeCachedAccountVerified(false);
     try {
         if (tonConnectUI?.wallet) await tonConnectUI.disconnect();
     } catch (e) {}
     updateUI();
+    if (activeTabName === "tasks") renderTasksList();
     showNotice("This wallet is already verified on another account.", "Wallet Conflict");
     return;
 }
 
-if (isVerified && doesWalletMatch(currentRaw, currentFriendly, verifiedWalletRaw, verifiedWalletAddress)) {
-    showToast("Wallet already verified", "success");
-    return;
-}
-
-if (isVerificationPending && doesWalletMatch(currentRaw, currentFriendly, pendingWalletRaw, pendingWalletAddress)) {
-    showNotice("Verification is pending confirmation.", "Pending");
+if (isVerified) {
+    showToast("Account already verified", "success");
     return;
 }
 
@@ -2094,9 +2051,7 @@ if (!activeAdminAddress) {
                 ADMIN_WALLET_ADDRESS = activeAdminAddress;
             }
         }
-    } catch (e) {
-        console.warn("Admin wallet fetch error:", e);
-    }
+    } catch (e) {}
 }
 
 if (!activeAdminAddress) {
@@ -2131,7 +2086,8 @@ try {
 
     await registerVerifiedWalletRegistry(currentRaw, currentFriendly);
 
-    await db.collection("users").doc(userId).set({
+    const nowStart = Date.now();
+    const updateData = {
         verified: true,
         verificationPending: false,
         verificationBoc: result.boc,
@@ -2145,8 +2101,21 @@ try {
         verifiedAt: firebase.firestore.FieldValue.serverTimestamp(),
         walletConnected: true,
         walletAddress: currentFriendly,
-        walletRawAddress: currentRaw
-    }, { merge: true });
+        walletRawAddress: currentRaw,
+        miningPaused: false,
+        miningPausedAt: 0
+    };
+
+    if (!miningStartTime) {
+        updateData.miningStartTime = nowStart;
+        updateData.miningEndTime = nowStart + MINING_DURATION_MS;
+        updateData.lastClaimTime = nowStart;
+        miningStartTime = nowStart;
+        miningEndTime = nowStart + MINING_DURATION_MS;
+        lastClaimTime = nowStart;
+    }
+
+    await db.collection("users").doc(userId).set(updateData, { merge: true });
 
     isVerified = true;
     writeCachedAccountVerified(true);
@@ -2155,16 +2124,18 @@ try {
     verifiedWalletAddress = currentFriendly;
     lastKnownVerifiedWalletRaw = currentRaw;
     lastKnownVerifiedWalletAddress = currentFriendly;
-
-    await pauseOrResumeMiningForWalletState(false, Date.now());
+    writeCache("verifiedWalletRaw", currentRaw);
+    writeCache("verifiedWalletAddress", currentFriendly);
 
     updateUI();
-    showNotice(`Wallet verified for Telegram ID (${telegramIdNumber}). Mining is now active.`, "Verification Complete");
+    if (activeTabName === "tasks") renderTasksList();
+    showNotice(`Account verified for Telegram ID (${telegramIdNumber}). Mining and tasks are now unlocked.`, "Verification Complete");
 } catch (error) {
     console.error("Verification transaction failed:", error);
     if (error && error.message === "WALLET_ALREADY_CLAIMED_BY_OTHER") {
         isFailWallet = true;
         isVerified = false;
+        writeCachedAccountVerified(false);
         updateUI();
         showNotice("This wallet is already verified on another account.", "Wallet Conflict");
     } else {
@@ -2215,14 +2186,6 @@ try {
 } catch (e) {
     console.error("Failed to save claim history:", e);
 }
-}
-
-function getTimestampMs(value) {
-if (!value) return 0;
-if (typeof value === "number") return value;
-if (typeof value.toMillis === "function") return value.toMillis();
-if (value.seconds) return value.seconds * 1000;
-return 0;
 }
 
 function formatHistoryDate(ms) {
@@ -2324,7 +2287,7 @@ items.forEach(item => {
     if (item.kind === "withdraw") {
         icon.textContent = "📤";
         title.textContent =
-            "-" + Number(item.amount || 0).toFixed(4) + " MTR (Withdraw)";
+            "-" + formatMtr(item.amount || 0, 2) + " MTR (Withdraw)";
 
         const shortWallet = item.walletAddress
             ? item.walletAddress.slice(0, 6) + "..." + item.walletAddress.slice(-4)
@@ -2346,7 +2309,7 @@ items.forEach(item => {
             item.category === "task" ? "📋" : "🎁";
 
         title.textContent =
-            "+" + Number(item.amount || 0).toFixed(8) +
+            "+" + formatMtr(item.amount || 0, 2) +
             " MTR (" + (item.title || "Claim") + ")";
 
         sub.textContent = formatHistoryDate(item.timestampMs);
@@ -2368,6 +2331,7 @@ historyListenersStarted = true;
 
 db.collection("activity_history")
 .where("userId", "==", userId)
+.limit(60)
 .onSnapshot(snapshot => {
 const list = [];
 
@@ -2393,6 +2357,7 @@ snapshot.forEach(doc => {
 
 db.collection("withdrawals")
     .where("userId", "==", userId)
+    .limit(60)
     .onSnapshot(snapshot => {
         const list = [];
 
@@ -2417,184 +2382,135 @@ db.collection("withdrawals")
 }
 
 /* ================= USER DATA ================= */
-function startRealtimeUserBanListener() {
-db.collection("users").doc(userId).onSnapshot(doc => {
-if (!doc.exists) return;
+function applyUserDocSnapshot(data = {}, docExists = true) {
+applyBanState(data.banned === true);
 
-const data = doc.data();
+if (!isBanned && !isClaimingMining) {
+    if (data.balance !== undefined) {
+        totalBalance = Number(data.balance) || 0;
+        writeCache("balance", totalBalance);
+    }
 
-    applyBanState(data.banned === true);
+    miningStartTime = Number(data.miningStartTime || 0);
+    miningEndTime = Number(data.miningEndTime || 0);
+    lastClaimTime = Number(data.lastClaimTime || data.miningStartTime || 0);
+    writeCache("miningStartTime", miningStartTime);
+    writeCache("miningEndTime", miningEndTime);
+    writeCache("lastClaimTime", lastClaimTime);
 
-    if (!isBanned && !isClaimingMining) {
-        if (data.balance !== undefined) {
-            totalBalance = Number(data.balance);
-        }
+    const docJoinedMs = getTimestampMs(data.createdAt) || getTimestampMs(data.joinedAt) || Number(data.joinedAtMs || 0);
+    if (docJoinedMs > 0) {
+        joinedAtMs = docJoinedMs;
+        writeCache("joinedAtMs", joinedAtMs);
+    } else if (!joinedAtMs) {
+        joinedAtMs = Date.now();
+        writeCache("joinedAtMs", joinedAtMs);
+    }
+    updateJoinedDateTimeUI();
 
-        miningStartTime = Number(data.miningStartTime || 0);
-        miningEndTime = Number(data.miningEndTime || 0);
-        lastClaimTime = Number(data.lastClaimTime || data.miningStartTime || 0);
-        isMiningPausedForWallet = data.miningPaused === true;
-        miningPausedAtMs = Number(data.miningPausedAt || 0);
+    if (data.tasks) {
+        completedTasks = data.tasks;
+        writeCache("tasks", completedTasks);
+    }
+    if (data.visitedTasks) {
+        visitedTasks = data.visitedTasks;
+        writeCache("visitedTasks", visitedTasks);
+    }
+    if (data.joinedTasks) {
+        joinedTasks = data.joinedTasks;
+        writeCache("joinedTasks", joinedTasks);
+    }
+    if (data.taskClaimTimes) {
+        taskClaimTimes = data.taskClaimTimes;
+        writeCache("taskClaimTimes", taskClaimTimes);
+    }
 
-        if (data.tasks) completedTasks = data.tasks;
-        if (data.visitedTasks) visitedTasks = data.visitedTasks;
-        if (data.joinedTasks) joinedTasks = data.joinedTasks;
-        if (data.taskClaimTimes) taskClaimTimes = data.taskClaimTimes;
+    if (data.refReward !== undefined) {
+        refRewardBalance = Number(data.refReward || 0);
+        writeCache("refReward", refRewardBalance);
+    }
 
-        if (data.refReward !== undefined) {
-            refRewardBalance = Number(data.refReward || 0);
-        }
+    referrerId = data.referredBy || null;
+    referrerCode = data.referredByReferralCode || "";
+    isMasterOwnerAccount = data.isMasterOwner === true;
 
-        referrerId = data.referredBy || null;
-        referrerCode = data.referredByReferralCode || "";
-        isMasterOwnerAccount = data.isMasterOwner === true;
-        updateReferralCodeUI();
+    if (data.referralCode) {
+        personalReferralCode = data.referralCode;
+        personalReferralLink = "https://t.me/MTRDex_bot?startapp=" + encodeURIComponent(data.referralCode);
+    }
 
+    updateReferralCodeUI();
+
+    if (docExists) {
         const activeRaw = getLiveWalletRawAddress() || (walletConnected ? connectedWalletRawAddress : "");
         const activeFriendly = activeRaw ? rawToFriendlyAddress(activeRaw, false) : "";
         evaluateWalletVerificationState(data, activeRaw, activeFriendly);
-
-        claimedTargets = Array.isArray(data.claimedTargets)
-            ? data.claimedTargets
-            : [];
-
-        updateReferralTargetUI();
-        renderTasksList();
-        updateUI();
+    } else if (!readCachedAccountVerified()) {
+        isVerified = false;
+        isVerificationPending = false;
     }
+
+    claimedTargets = Array.isArray(data.claimedTargets)
+        ? data.claimedTargets
+        : [];
+    writeCache("claimedTargets", claimedTargets);
+
+    updateReferralTargetUI();
+    if (latestTasksSnapshot) renderTasksList();
+    updateUI();
+}
+}
+
+function startRealtimeUserBanListener() {
+db.collection("users").doc(userId).onSnapshot(doc => {
+if (!doc.exists) return;
+userLoaded = true;
+applyUserDocSnapshot(doc.data() || {}, true);
 }, err => console.error("User listener error:", err));
 }
 
 async function loadUserData() {
+if (!joinedAtMs) {
+    joinedAtMs = Date.now();
+    writeCache("joinedAtMs", joinedAtMs);
+    updateJoinedDateTimeUI();
+}
+
+updateUI();
+initTonConnectFast();
+
 const userRef = db.collection("users").doc(userId);
 
 try {
     const doc = await userRef.get();
 
-    const liveRaw = tonConnectUI?.wallet?.account?.address || "";
-    const liveFriendly = liveRaw
-        ? rawToFriendlyAddress(liveRaw, false)
-        : "";
-
     if (doc.exists) {
-        const data = doc.data();
-
-        applyBanState(data.banned === true);
-
-        if (!isClaimingMining) {
-            totalBalance = data.balance !== undefined
-                ? Number(data.balance)
-                : 0;
-
-            miningStartTime = Number(data.miningStartTime || 0);
-            miningEndTime = Number(data.miningEndTime || 0);
-            lastClaimTime = Number(data.lastClaimTime || data.miningStartTime || 0);
-            isMiningPausedForWallet = data.miningPaused === true;
-            miningPausedAtMs = Number(data.miningPausedAt || 0);
-        }
-
-        refRewardBalance = Number(data.refReward || 0);
-
-        claimedTargets = Array.isArray(data.claimedTargets)
-            ? data.claimedTargets
-            : [];
-
-        completedTasks = data.tasks || {};
-        visitedTasks = data.visitedTasks || {};
-        joinedTasks = data.joinedTasks || {};
-        taskClaimTimes = data.taskClaimTimes || {};
-
-        referrerId = data.referredBy || null;
-        referrerCode = data.referredByReferralCode || "";
-        isMasterOwnerAccount = data.isMasterOwner === true;
+        const data = doc.data() || {};
+        applyUserDocSnapshot(data, true);
+        userLoaded = true;
 
         if (!isBanned) {
-            if (liveRaw) {
-                const conflict = await checkWalletAlreadyVerifiedByOther(liveRaw, liveFriendly);
-
-                if (conflict.blocked) {
-                    isFailWallet = true;
-                    failWalletOwnerId = conflict.ownerId;
-                    walletConnected = false;
-                    connectedWalletAddress = "";
-                    connectedWalletRawAddress = "";
-                    isVerified = false;
-                    isVerificationPending = false;
-
-                    try {
-                        if (tonConnectUI?.wallet) await tonConnectUI.disconnect();
-                    } catch (e) {}
-
-                    await userRef.set({
-                        walletConnected: false,
-                        walletAddress: "",
-                        walletRawAddress: "",
-                        userId,
-                        telegramId: telegramIdNumber,
-                        name: userName,
-                        username: userUsername,
-                        lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true });
-                } else {
-                    isFailWallet = false;
-                    failWalletOwnerId = "";
-                    connectedWalletRawAddress = liveRaw;
-                    connectedWalletAddress = liveFriendly;
-                    walletConnected = true;
-
-                    evaluateWalletVerificationState(data, liveRaw, liveFriendly);
-                    if (isVerified) {
-                        const validWallet = await isCurrentWalletVerifiedForUser(liveRaw, liveFriendly);
-                        if (!validWallet) isVerified = false;
-                    }
-
-                    const updatePayload = {
-                        walletConnected: true,
-                        walletAddress: liveFriendly,
-                        walletRawAddress: liveRaw,
-                        verified: isVerified,
-                        verificationPending: isVerificationPending,
-                        telegramId: telegramIdNumber,
-                        userId,
-                        name: userName,
-                        username: userUsername,
-                        lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-                    };
-
-                    await userRef.set(updatePayload, { merge: true });
-                }
-            } else {
-                walletConnected = false;
-                connectedWalletAddress = "";
-                connectedWalletRawAddress = "";
-                isVerified = false;
-                isVerificationPending = false;
-                evaluateWalletVerificationState(data, "", "");
-
-                await userRef.set({
-                    walletConnected: false,
-                    walletAddress: "",
-                    walletRawAddress: "",
-                    verified: false,
-                    userId,
-                    telegramId: telegramIdNumber,
-                    name: userName,
-                    username: userUsername,
-                    lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-                }, { merge: true });
+            const metaPatch = {
+                userId,
+                telegramId: telegramIdNumber,
+                name: userName,
+                username: userUsername,
+                verified: isVerified,
+                lastSeen: firebase.firestore.FieldValue.serverTimestamp()
+            };
+            if (!getTimestampMs(data.createdAt) && !getTimestampMs(data.joinedAt)) {
+                metaPatch.createdAt = firebase.firestore.FieldValue.serverTimestamp();
             }
+            userRef.set(metaPatch, { merge: true }).catch(() => {});
         }
     } else {
-        walletConnected = false;
-        connectedWalletRawAddress = "";
-        connectedWalletAddress = "";
         isVerified = false;
         writeCachedAccountVerified(false);
-        lastKnownVerifiedWalletRaw = "";
-        lastKnownVerifiedWalletAddress = "";
         isVerificationPending = false;
         isFailWallet = false;
-
+        joinedAtMs = Date.now();
+        writeCache("joinedAtMs", joinedAtMs);
+        updateJoinedDateTimeUI();
         applyBanState(false);
 
         await userRef.set({
@@ -2628,40 +2544,28 @@ try {
             createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
 
-        totalBalance = 0;
-        miningStartTime = 0;
-        miningEndTime = 0;
-        lastClaimTime = 0;
-        isMiningPausedForWallet = false;
-        miningPausedAtMs = 0;
-        referrerId = null;
-        referrerCode = "";
-        isMasterOwnerAccount = false;
-        joinedTasks = {};
-        taskClaimTimes = {};
+        userLoaded = true;
+        updateUI();
     }
 
-    userLoaded = true;
-
-    if (!isBanned) {
-        await ensurePersonalReferralCode();
-        if (walletConnected && isVerified) {
-            await pauseOrResumeMiningForWalletState(false, Date.now());
-        } else {
-            await pauseOrResumeMiningForWalletState(true, Date.now());
-        }
-    }
-
-    updateReferralCodeUI();
     startRealtimeUserBanListener();
-    updateUI();
 
-    loadTasks();
-    loadLeaderboard();
-    loadReferralStats();
+    setTimeout(() => {
+        if (!isBanned) {
+            ensurePersonalReferralCode().catch(() => {});
+        }
+        loadTasks();
+        loadReferralStats();
+    }, 30);
+
+    setTimeout(() => {
+        loadLeaderboard();
+    }, 350);
 } catch (e) {
     console.error("User load error:", e);
-    showNotice("Unable to load account data. Check your connection.", "Sync Notice");
+    userLoaded = true;
+    updateUI();
+    startRealtimeUserBanListener();
 }
 }
 
@@ -2669,10 +2573,7 @@ loadUserData();
 
 /* ================= ADMIN SETTINGS ================= */
 db.collection("settings").doc("config").onSnapshot(doc => {
-if (!doc.exists) {
-console.warn("Admin settings/config document does not exist.");
-return;
-}
+if (!doc.exists) return;
 
 const data = doc.data();
 
@@ -2765,6 +2666,12 @@ if (resolvedAdminWallet) {
     ADMIN_WALLET_ADDRESS = resolvedAdminWallet;
 }
 
+writeCache("settings_cfg", {
+    miningRatePerHour,
+    verifyFeeAmount,
+    adminWallet: ADMIN_WALLET_ADDRESS
+});
+
 maintenanceActive = data.maintenanceMode === true;
 
 const minLabel = document.getElementById("withdrawMinLabel");
@@ -2790,13 +2697,13 @@ if (maintenanceActive) {
 
 updateReferralCodeUI();
 updateReferralTargetUI();
-renderTasksList();
+if (latestTasksSnapshot) renderTasksList();
 updateUI();
 }, error => {
 console.error("Settings listener error:", error);
 });
 
-/* ================= TASKS ================= */
+/* ================= TASKS (VERIFIED USERS ONLY) ================= */
 function loadTasks() {
 db.collection("tasks").onSnapshot(snapshot => {
 latestTasksSnapshot = snapshot;
@@ -2830,9 +2737,21 @@ const remainingMs = getTaskCooldownRemainingMs(taskId, task, nowMs);
 return remainingMs <= 0;
 }
 
+function promptVerifyForTasks() {
+showNotice(
+    "You must verify your account first to complete tasks and claim MTR rewards.\n\nGo to the Mine tab and complete account verification.",
+    "Verification Required"
+);
+}
+
 function renderTasksList() {
 const container = document.getElementById("dynamicTasksList");
+const lockBanner = document.getElementById("taskVerifyLockBanner");
 if (!container) return;
+
+if (lockBanner) {
+    lockBanner.classList.toggle("active", !isVerified);
+}
 
 container.replaceChildren();
 
@@ -2855,9 +2774,9 @@ latestTasksSnapshot.forEach(docSnap => {
     const remainingMs = claimed ? getTaskCooldownRemainingMs(taskId, task, nowMs) : 0;
     const availableAgain = !claimed || (cooldownMs > 0 && remainingMs <= 0);
 
-    const visited = availableAgain && visitedTasks[taskId] === true;
+    const visited = isVerified && availableAgain && visitedTasks[taskId] === true;
     const requiresChannelOrGroupJoin = isTelegramChannelOrGroupTask(task);
-    const joinedConfirmed = !requiresChannelOrGroupJoin || (availableAgain && joinedTasks[taskId] === true);
+    const joinedConfirmed = !requiresChannelOrGroupJoin || (isVerified && availableAgain && joinedTasks[taskId] === true);
 
     const card = document.createElement("div");
     card.className = "list-card";
@@ -2882,7 +2801,14 @@ latestTasksSnapshot.forEach(docSnap => {
 
     info.append(title, reward);
 
-    if (claimed && remainingMs > 0) {
+    if (!isVerified) {
+        const lockSub = document.createElement("div");
+        lockSub.className = "list-sub";
+        lockSub.style.color = "#FF8E8E";
+        lockSub.style.marginTop = "3px";
+        lockSub.textContent = "🔒 Verify account to complete";
+        info.append(lockSub);
+    } else if (claimed && remainingMs > 0) {
         const timerSub = document.createElement("div");
         timerSub.className = "list-sub task-timer-sub";
         timerSub.dataset.taskId = taskId;
@@ -2908,7 +2834,12 @@ latestTasksSnapshot.forEach(docSnap => {
     const button = document.createElement("button");
     button.dataset.taskId = taskId;
 
-    if (claimed && remainingMs > 0) {
+    if (!isVerified) {
+        button.className = "task-btn locked-verify";
+        button.textContent = "Verify First";
+        button.onclick = () => promptVerifyForTasks();
+        actions.append(button);
+    } else if (claimed && remainingMs > 0) {
         button.className = "task-btn cooldown";
         button.textContent = formatCooldownRemaining(remainingMs);
         button.disabled = true;
@@ -2951,7 +2882,12 @@ latestTasksSnapshot.forEach(docSnap => {
 
 async function confirmTaskJoined(taskId, task, isChecked) {
 if (!isChecked || isBanned) return;
+if (!isVerified) {
+    promptVerifyForTasks();
+    return;
+}
 joinedTasks[taskId] = true;
+writeCache("joinedTasks", joinedTasks);
 renderTasksList();
 try {
     await db.collection("users").doc(userId).set({
@@ -2963,7 +2899,7 @@ try {
 }
 
 function tickTaskTimers() {
-if (activeTabName !== "tasks") return;
+if (activeTabName !== "tasks" || !isVerified) return;
 if (!latestTasksSnapshot || latestTasksSnapshot.empty) return;
 const nowMs = Date.now();
 let needsFullRerender = false;
@@ -3007,6 +2943,11 @@ if (needsFullRerender) {
 async function openTaskLink(taskId, task) {
 if (isBanned) return;
 
+if (!isVerified) {
+    promptVerifyForTasks();
+    return;
+}
+
 if (!isTaskAvailableToStart(taskId, task, Date.now())) {
     const rem = getTaskCooldownRemainingMs(taskId, task, Date.now());
     showToast("Wait " + formatCooldownRemaining(rem) + " to claim again", "warn");
@@ -3031,6 +2972,8 @@ joinedTasks[taskId] = false;
 if (!isTelegramChannelOrGroupTask(task)) {
     joinedTasks[taskId] = true;
 }
+writeCache("visitedTasks", visitedTasks);
+writeCache("joinedTasks", joinedTasks);
 renderTasksList();
 
 try {
@@ -3045,6 +2988,11 @@ try {
 
 async function claimTaskReward(taskId, task) {
 if (isBanned) return;
+
+if (!isVerified) {
+    promptVerifyForTasks();
+    return;
+}
 
 const nowCheck = Date.now();
 if (!isTaskAvailableToStart(taskId, task, nowCheck)) {
@@ -3080,6 +3028,8 @@ try {
         if (!snap.exists) throw new Error("USER_NOT_FOUND");
 
         const data = snap.data();
+        if (data.verified !== true) throw new Error("NOT_VERIFIED");
+
         const tasks = { ...(data.tasks || {}) };
         const claimTimes = { ...(data.taskClaimTimes || {}) };
         const currentCooldownMs = extractTaskCooldownMs(task);
@@ -3126,17 +3076,29 @@ try {
         taskClaimTimes = claimTimes;
         visitedTasks = nextVisited;
         joinedTasks = nextJoined;
+
+        writeCache("balance", totalBalance);
+        writeCache("tasks", completedTasks);
+        writeCache("taskClaimTimes", taskClaimTimes);
+        writeCache("visitedTasks", visitedTasks);
+        writeCache("joinedTasks", joinedTasks);
     });
 
     await recordClaimActivity("task", task.title || "Task Reward", reward);
 
     updateUI();
     renderTasksList();
-    showToast(`Earned +${reward} MTR`, "success");
+    showToast(`Earned +${formatMtr(reward, 2)} MTR`, "success");
 } catch (e) {
     console.error("Task claim error:", e);
 
-    if (e.message === "ALREADY_CLAIMED") {
+    if (e.message === "NOT_VERIFIED") {
+        isVerified = false;
+        writeCachedAccountVerified(false);
+        updateUI();
+        renderTasksList();
+        promptVerifyForTasks();
+    } else if (e.message === "ALREADY_CLAIMED") {
         showNotice("This task reward has already been claimed.", "Already Claimed");
     } else if (e.message === "COOLDOWN_ACTIVE") {
         showToast("Cooldown timer still active", "warn");
@@ -3152,7 +3114,7 @@ document.addEventListener("visibilitychange", () => {
 if (!document.hidden && activeTabName === "tasks") renderTasksList();
 });
 
-/* ================= LEADERBOARD ================= */
+/* ================= LEADERBOARD (UNLIMITED) ================= */
 function setLeaderboardMode(mode) {
 leaderboardMode = mode;
 
@@ -3219,7 +3181,7 @@ container.replaceChildren();
 if (!leaderboardRawDocs.length) {
     if (rankLabelEl) rankLabelEl.textContent = "Your Global Position";
     if (myRankEl) myRankEl.textContent = "#--";
-    if (myRankValEl) myRankValEl.textContent = "0.00000000 MTR";
+    if (myRankValEl) myRankValEl.textContent = "0.00 MTR";
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.textContent = "No leaderboard data available yet.";
@@ -3271,7 +3233,7 @@ enriched.forEach(item => {
         metricDisplay = `${item.totalTeamVal} Team Members`;
     } else {
         hasActivity = item.balanceVal > 0;
-        metricDisplay = `${item.balanceVal.toFixed(8)} MTR`;
+        metricDisplay = `${formatMtr(item.balanceVal, 2)} MTR`;
     }
 
     if (!hasActivity && !isMe) return;
@@ -3299,7 +3261,7 @@ if (myRankValEl) {
     } else if (leaderboardMode === "team") {
         myRankValEl.textContent = "0 Team Members";
     } else {
-        myRankValEl.textContent = Number(totalBalance || 0).toFixed(8) + " MTR";
+        myRankValEl.textContent = formatMtr(totalBalance, 2) + " MTR";
     }
 }
 
@@ -3394,9 +3356,20 @@ restRows.forEach(entry => {
 });
 }
 
+let leaderboardListenerStarted = false;
 function loadLeaderboard() {
+if (leaderboardListenerStarted) {
+    renderLeaderboardRows();
+    return;
+}
+leaderboardListenerStarted = true;
+
+const container = document.getElementById("liveLeaderboardList");
+if (container && !leaderboardRawDocs.length) {
+    container.innerHTML = '<div class="empty-state">Loading all miners...</div>';
+}
+
 db.collection("users")
-.limit(300)
 .onSnapshot(snapshot => {
     const list = [];
     snapshot.forEach(doc => {
@@ -3415,6 +3388,9 @@ db.collection("users")
     renderLeaderboardRows();
 }, err => {
     console.error("Leaderboard listener error:", err);
+    if (container) {
+        container.innerHTML = '<div class="empty-state">Unable to load leaderboard right now.</div>';
+    }
 });
 }
 
@@ -3437,10 +3413,6 @@ snapshot.forEach(doc => {
         document.getElementById("miniRefCount").textContent = directTotal;
         document.getElementById("verifiedRef").textContent = verified;
         document.getElementById("unverifiedRef").textContent = directTotal - verified;
-
-        db.collection("users").doc(userId).set({
-            referralCount: directTotal
-        }, { merge: true }).catch(() => {});
 
         updateReferralTargetUI();
     }, err => {
@@ -3515,7 +3487,7 @@ if (box) {
 const claimable = refRewardBalance + getUnlockedTargetReward();
 
 document.getElementById("refRewardBalance").textContent =
-    claimable.toFixed(8);
+    formatMtr(claimable, 2);
 }
 
 async function claimRefReward() {
@@ -3570,6 +3542,9 @@ try {
         totalBalance = newBalance;
         refRewardBalance = 0;
         claimedTargets = currentClaimed;
+        writeCache("balance", totalBalance);
+        writeCache("refReward", refRewardBalance);
+        writeCache("claimedTargets", claimedTargets);
     });
 
     updateReferralTargetUI();
@@ -3577,7 +3552,7 @@ try {
 
     if (actualClaimedAmount > 0) {
         await recordClaimActivity("referral", "Referral Reward", actualClaimedAmount);
-        showToast(`Claimed +${actualClaimedAmount.toFixed(4)} MTR`, "success");
+        showToast(`Claimed +${formatMtr(actualClaimedAmount, 2)} MTR`, "success");
     }
 } catch (e) {
     console.error("Referral claim error:", e);
@@ -3624,14 +3599,13 @@ if (isFailWallet) {
     return;
 }
 
-const liveAddress = getLiveWalletAddress();
-
-if (!walletConnected && !liveAddress) {
-    await handleWalletClick();
-    return;
-}
-
 if (!isVerified) {
+    const liveAddress = getLiveWalletAddress();
+    if (!walletConnected && !liveAddress) {
+        await handleWalletClick();
+        return;
+    }
+
     if (isVerificationPending) {
         showNotice("Your wallet verification is pending confirmation.", "Pending");
         return;
@@ -3669,21 +3643,12 @@ try {
         const data = snap.data();
 
         if (data.banned === true) throw new Error("BANNED");
-        if (data.verified !== true || !data.walletConnected) throw new Error("NOT_VERIFIED");
+        if (data.verified !== true) throw new Error("NOT_VERIFIED");
 
         const currentBalance = Number(data.balance || 0);
-        let startTs = Number(data.miningStartTime || 0);
-        let endTs = Number(data.miningEndTime || 0);
-        let claimTs = Number(data.lastClaimTime || startTs || 0);
-        const wasPaused = data.miningPaused === true;
-        const pausedAtTs = Number(data.miningPausedAt || 0);
-
-        if (wasPaused && pausedAtTs > 0 && now > pausedAtTs) {
-            const pausedSpan = now - pausedAtTs;
-            if (startTs > 0) startTs += pausedSpan;
-            if (endTs > 0) endTs += pausedSpan;
-            if (claimTs > 0) claimTs += pausedSpan;
-        }
+        const startTs = Number(data.miningStartTime || 0);
+        const endTs = Number(data.miningEndTime || 0);
+        const claimTs = Number(data.lastClaimTime || data.miningStartTime || 0);
 
         const hadActiveSession = startTs > 0;
         const pendingEarned = hadActiveSession
@@ -3701,6 +3666,7 @@ try {
 
         transaction.set(userRef, {
             balance: newBalance,
+            verified: true,
             miningStartTime: nextStart,
             miningEndTime: nextEnd,
             lastClaimTime: nextStart,
@@ -3713,10 +3679,13 @@ try {
         miningStartTime = nextStart;
         miningEndTime = nextEnd;
         lastClaimTime = nextStart;
-        isMiningPausedForWallet = false;
-        miningPausedAtMs = 0;
         claimedAmount = toAdd;
         startedSession = !hadActiveSession;
+
+        writeCache("balance", totalBalance);
+        writeCache("miningStartTime", miningStartTime);
+        writeCache("miningEndTime", miningEndTime);
+        writeCache("lastClaimTime", lastClaimTime);
     });
 
     if (claimedAmount > 0) {
@@ -3726,7 +3695,7 @@ try {
     updateUI();
 
     if (claimedAmount > 0) {
-        showToast(`Claimed +${claimedAmount.toFixed(6)} MTR`, "success");
+        showToast(`Claimed +${formatMtr(claimedAmount, 2)} MTR`, "success");
     } else if (startedSession) {
         showToast("8h mining session started", "success");
     } else {
@@ -3738,7 +3707,10 @@ try {
     if (e.message === "BANNED") {
         applyBanState(true);
     } else if (e.message === "NOT_VERIFIED") {
-        showNotice("Connect your verified wallet to mine or claim.", "Verification Required");
+        isVerified = false;
+        writeCachedAccountVerified(false);
+        updateUI();
+        showNotice("Account is not verified yet.", "Verification Required");
     } else {
         showNotice("Unable to process mining action right now.", "Mining Error");
     }
@@ -3808,12 +3780,7 @@ if (maxWithdrawLimit > 0 && amount > maxWithdrawLimit) {
     return;
 }
 
-const address = getLiveWalletAddress() || connectedWalletAddress;
-
-if (!address) {
-    await handleWalletClick();
-    return;
-}
+const address = getLiveWalletAddress() || connectedWalletAddress || verifiedWalletAddress || "Not Connected";
 
 const userRef = db.collection("users").doc(userId);
 const withdrawalRef = db.collection("withdrawals").doc();
@@ -3856,11 +3823,12 @@ try {
         });
 
         totalBalance = newBalance;
+        writeCache("balance", totalBalance);
     });
 
     input.value = "";
     updateUI();
-    showNotice(`Withdrawal request for ${amount} MTR submitted.`, "Withdrawal Submitted");
+    showNotice(`Withdrawal request for ${formatMtr(amount, 2)} MTR submitted.`, "Withdrawal Submitted");
 } catch (e) {
     console.error("Withdrawal error:", e);
 
@@ -3881,6 +3849,7 @@ applyBanState(isBanned);
 if (isBanned || maintenanceActive) return;
 
 syncWithdrawBoxAvailability();
+updateJoinedDateTimeUI();
 
 const liveRaw = tonConnectUI?.wallet?.account?.address || "";
 
@@ -3893,19 +3862,10 @@ if (liveRaw && !isFailWallet) {
     } catch (e) {
         connectedWalletAddress = liveRaw;
     }
-
-    if (
-        (!verifiedWalletRaw && !verifiedWalletAddress) ||
-        !doesWalletMatch(liveRaw, connectedWalletAddress, verifiedWalletRaw, verifiedWalletAddress)
-    ) {
-        isVerified = false;
-    }
 } else if (!isFailWallet && !connectedWalletRawAddress) {
     walletConnected = false;
     connectedWalletRawAddress = "";
     connectedWalletAddress = "";
-    isVerified = false;
-    isVerificationPending = false;
 }
 
 const now = Date.now();
@@ -3924,24 +3884,25 @@ if (banner && notice) {
 }
 
 document.getElementById("totalBalance").textContent =
-    Number(totalBalance).toFixed(8);
+    formatMtr(totalBalance, 2);
 
 const profBalEl = document.getElementById("profileBalance");
 if (profBalEl) {
-    profBalEl.textContent = Number(totalBalance).toFixed(8) + " MTR";
+    profBalEl.textContent = formatMtr(totalBalance, 2) + " MTR";
 }
 
 const walletDisplay = document.getElementById("walletDisplay");
 const coinArea = document.getElementById("coinArea");
+const displayAddr = connectedWalletAddress || verifiedWalletAddress || lastKnownVerifiedWalletAddress || "";
 
 if (isFailWallet) {
     walletDisplay.textContent = "Fail Wallet";
     walletDisplay.classList.add("fail-wallet");
-} else if (walletConnected && connectedWalletAddress) {
+} else if (walletConnected && displayAddr) {
     walletDisplay.classList.remove("fail-wallet");
     walletDisplay.textContent =
-        connectedWalletAddress.slice(0, 6) + "..." +
-        connectedWalletAddress.slice(-4);
+        displayAddr.slice(0, 6) + "..." +
+        displayAddr.slice(-4);
 } else {
     walletDisplay.classList.remove("fail-wallet");
     walletDisplay.textContent = "Connect Wallet";
@@ -3970,7 +3931,7 @@ if (isFailWallet) {
     return;
 }
 
-if (walletConnected && isVerified) {
+if (isVerified) {
     badge.textContent = "Verified ✓";
     badge.className = "status-badge verified";
 
@@ -3991,7 +3952,7 @@ if (walletConnected && isVerified) {
     document.getElementById("miningRateText").textContent =
         miningRatePerHour > 0
             ? `⚡ Mining Rate: +${miningRatePerHour} MTR/hour`
-            : "Mining rate not configured";
+            : "⚡ Mining engine ready";
 
     const liveMined = computeClaimableMined(now);
     const sessionActive = miningEndTime > 0 && now < miningEndTime;
@@ -4005,21 +3966,21 @@ if (walletConnected && isVerified) {
         const left = miningEndTime - now;
 
         sessionText.innerHTML =
-            `Session mined: <strong><span id="sessionMined">${liveMined.toFixed(8)}</span> MTR</strong>`;
+            `Session mined: <strong><span id="sessionMined">${formatMtr(liveMined, 2)}</span> MTR</strong>`;
 
         document.getElementById("miningStatus").textContent =
             `Active (${formatSessionTimeRemaining(left)} left)`;
     } else {
         sessionText.innerHTML =
-            `Session mined: <strong><span id="sessionMined">${liveMined.toFixed(8)}</span> MTR</strong>`;
+            `Session mined: <strong><span id="sessionMined">${formatMtr(liveMined, 2)}</span> MTR</strong>`;
 
         document.getElementById("miningStatus").textContent =
-            miningStartTime > 0 ? "Session Complete" : "Not Started";
+            miningStartTime > 0 ? "Session Complete" : "Ready";
     }
 
     button.className = "main-btn btn-gold";
     button.textContent = miningStartTime > 0 ? "CLAIM" : "START MINING";
-    button.disabled = miningRatePerHour <= 0 || isVerifyingFee;
+    button.disabled = isVerifyingFee;
 
 } else if (walletConnected) {
     badge.textContent = isVerificationPending
@@ -4051,11 +4012,11 @@ if (walletConnected && isVerified) {
     badge.textContent = "Unverified";
     badge.className = "status-badge";
 
-    document.getElementById("miningStatus").textContent = "Stopped";
+    document.getElementById("miningStatus").textContent = "Ready";
     document.getElementById("miningRateText").textContent =
-        "Wallet disconnected — Mining stopped";
+        "Connect wallet or verify to start mining";
 
-    sessionText.textContent = "Connect your verified wallet to resume mining";
+    sessionText.textContent = "Connect your wallet to verify & mine";
 
     button.className = "main-btn btn-connect";
     button.textContent = "CONNECT WALLET";
@@ -4063,9 +4024,19 @@ if (walletConnected && isVerified) {
 }
 }
 
-/* ================= TEAM ALL LEVELS ================= */
+/* ================= TEAM UNLIMITED LEVELS & JOIN DATE ================= */
 function getTelegramIdFromUID(uid) {
 return String(uid || "").replace(/^UID_/, "");
+}
+
+function getMemberJoinedMs(data = {}) {
+return (
+    getTimestampMs(data.createdAt) ||
+    getTimestampMs(data.joinedAt) ||
+    Number(data.joinedAtMs || 0) ||
+    getTimestampMs(data.referralAppliedAt) ||
+    0
+);
 }
 
 function openTeamScreen() {
@@ -4115,21 +4086,20 @@ const container = document.getElementById("teamMembersContainer");
 const searchInput = document.getElementById("teamSearchInput");
 
 container.innerHTML =
-    '<div class="empty-state">Loading team across all levels...</div>';
+    '<div class="empty-state">Loading unlimited team levels...</div>';
 
 searchInput.value = "";
 
 document.getElementById("teamSearchInfo").textContent =
-    "Loading team levels...";
+    "Loading all team levels...";
 
 try {
     const multiLevelMembers = [];
     const visitedUids = new Set([userId]);
     let currentFrontier = [userId];
     let currentLevel = 1;
-    const maxLevels = 30;
 
-    while (currentFrontier.length > 0 && currentLevel <= maxLevels) {
+    while (currentFrontier.length > 0) {
         const childDocs = await fetchDirectChildrenByUplineIds(currentFrontier);
         const nextFrontier = [];
 
@@ -4139,6 +4109,7 @@ try {
             nextFrontier.push(item.id);
 
             const data = item.data || {};
+            const memberJoinedMs = getMemberJoinedMs(data);
             multiLevelMembers.push({
                 uid: item.id,
                 telegramId: data.telegramId
@@ -4148,12 +4119,16 @@ try {
                 name: data.name || data.firstName || "Miner",
                 verified: data.verified === true,
                 referredBy: data.referredBy || "",
-                level: currentLevel
+                level: currentLevel,
+                joinedMs: memberJoinedMs,
+                joinedText: formatDateTimeLabel(memberJoinedMs, "Date Not Recorded")
             });
         }
 
         currentFrontier = nextFrontier;
-        currentLevel++;
+        if (nextFrontier.length > 0) {
+            currentLevel++;
+        }
     }
 
     allTeamMembers = multiLevelMembers;
@@ -4162,7 +4137,7 @@ try {
     const maxLevelFound = multiLevelMembers.reduce((max, m) => Math.max(max, m.level), 0);
 
     document.getElementById("teamSearchInfo").textContent =
-        multiLevelMembers.length + " member(s) across " + maxLevelFound + " level(s)";
+        multiLevelMembers.length + " member(s) across " + maxLevelFound + " level(s) (Unlimited)";
 
     renderTeamMembers(allTeamMembers);
 
@@ -4229,9 +4204,18 @@ sortedLevels.forEach(lvl => {
         const top = document.createElement("div");
         top.className = "team-member-top";
 
+        const nameWrap = document.createElement("div");
+        nameWrap.className = "team-member-name-wrap";
+
         const name = document.createElement("div");
         name.className = "team-member-name";
         name.textContent = member.name;
+
+        const joinedEl = document.createElement("div");
+        joinedEl.className = "team-member-joined";
+        joinedEl.textContent = "🕒 Joined: " + member.joinedText;
+
+        nameWrap.append(name, joinedEl);
 
         const status = document.createElement("span");
         status.className = member.verified
@@ -4242,7 +4226,7 @@ sortedLevels.forEach(lvl => {
             ? "Verified ✓"
             : "Unverified";
 
-        top.append(name, status);
+        top.append(nameWrap, status);
 
         const idInfo = document.createElement("div");
         idInfo.className = "team-member-info";
@@ -4322,11 +4306,13 @@ const results = allTeamMembers.filter(member => {
 
     const name = String(member.name).toLowerCase();
     const levelText = "level " + String(member.level);
+    const joinedText = String(member.joinedText || "").toLowerCase();
 
     return id.includes(query) ||
         username.includes(query) ||
         name.includes(query) ||
         levelText.includes(query) ||
+        joinedText.includes(query) ||
         String(member.level) === query;
 });
 
@@ -4358,9 +4344,15 @@ if (target) {
     window.scrollTo({ top: 0, behavior: "smooth" });
 
     if (tab === "tasks") {
-        renderTasksList();
+        if (!latestTasksSnapshot) loadTasks();
+        else renderTasksList();
     } else if (tab === "leaderboard") {
-        renderLeaderboardRows();
+        loadLeaderboard();
+    } else if (tab === "friends") {
+        updateReferralCodeUI();
+        updateReferralTargetUI();
+    } else if (tab === "profile") {
+        updateJoinedDateTimeUI();
     }
 }
 }
@@ -4382,7 +4374,6 @@ if (
     activeTabName === "mine" &&
     !isBanned &&
     !isFailWallet &&
-    walletConnected &&
     isVerified &&
     !isSupplyLimitReached() &&
     miningStartTime > 0 &&
@@ -4394,7 +4385,7 @@ if (
 
     const sessionEl = document.getElementById("sessionMined");
     if (sessionEl) {
-        sessionEl.textContent = mined.toFixed(8);
+        sessionEl.textContent = formatMtr(mined, 2);
     }
 
     const statusEl = document.getElementById("miningStatus");
@@ -4414,7 +4405,7 @@ if (
         }
     }
 
-    if (button && miningRatePerHour > 0 && !isVerifyingFee) {
+    if (button && !isVerifyingFee) {
         button.disabled = false;
     }
 }
