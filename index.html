@@ -743,7 +743,6 @@ let adminTaskCooldownMs = DEFAULT_TASK_COOLDOWN_MS;
 let oneTimeAdminCodeValue = "";
 let oneTimeAdminCodeUsed = false;
 let oneTimeClaimedByUserId = "";
-let isMasterOwnerAccount = false;
 
 const MINING_DURATION_HOURS = 8;
 const MINING_DURATION_MS = MINING_DURATION_HOURS * 60 * 60 * 1000;
@@ -833,7 +832,27 @@ writeCache("verified", val === true);
 } catch (e) {}
 }
 
+function readCachedMasterOwner() {
+try {
+return localStorage.getItem("mtr_master_owner_" + userId) === "1" || readCache("isMasterOwner", false) === true;
+} catch (e) {
+return false;
+}
+}
+
+function writeCachedMasterOwner(val) {
+try {
+if (val === true) {
+localStorage.setItem("mtr_master_owner_" + userId, "1");
+} else {
+localStorage.removeItem("mtr_master_owner_" + userId);
+}
+writeCache("isMasterOwner", val === true);
+} catch (e) {}
+}
+
 /* ================= USER STATE ================= */
+let isMasterOwnerAccount = readCachedMasterOwner();
 let walletConnected = false;
 let connectedWalletAddress = "";
 let connectedWalletRawAddress = "";
@@ -1454,6 +1473,7 @@ if (userLoaded) {
         await db.collection("users").doc(userId).set(payload, { merge: true });
 
         updateUI();
+        updateReferralCodeUI();
         if (activeTabName === "tasks") renderTasksList();
         showToast("Wallet connected", "success");
     } catch (e) {
@@ -1461,6 +1481,7 @@ if (userLoaded) {
     }
 } else {
     updateUI();
+    updateReferralCodeUI();
 }
 }
 
@@ -1515,6 +1536,7 @@ tonConnectUI.onStatusChange(async wallet => {
         }
 
         updateUI();
+        updateReferralCodeUI();
     }
 
     const modal = document.getElementById("walletModal");
@@ -1599,6 +1621,7 @@ try {
 
     closeWalletModal();
     updateUI();
+    updateReferralCodeUI();
     showToast("Wallet disconnected", "warn");
 } catch (e) {
     console.error(e);
@@ -1748,7 +1771,10 @@ try {
 
     referrerId = userData.referredBy || null;
     referrerCode = userData.referredByReferralCode || "";
-    isMasterOwnerAccount = userData.isMasterOwner === true;
+    if (userData.isMasterOwner === true) {
+        isMasterOwnerAccount = true;
+        writeCachedMasterOwner(true);
+    }
 
     updateReferralCodeUI();
 } catch (error) {
@@ -1870,7 +1896,13 @@ try {
             if (currentUserSnap.data().isMasterOwner === true) throw new Error("ALREADY_MASTER");
 
             const cfg = configSnap.exists ? configSnap.data() : {};
-            const activeAdminCode = String(cfg.oneTimeAdminCode || cfg.ownerReferralCode || "").trim();
+            const activeAdminCode = String(
+                cfg.oneTimeAdminCode ||
+                cfg.ownerReferralCode ||
+                cfg.adminReferralCode ||
+                cfg.masterCode ||
+                ""
+            ).trim();
             const alreadyClaimed = cfg.oneTimeCodeUsed === true;
             const existingOwnerId = String(cfg.claimedByUserId || "").trim();
 
@@ -1898,6 +1930,7 @@ try {
         });
 
         isMasterOwnerAccount = true;
+        writeCachedMasterOwner(true);
         oneTimeAdminCodeUsed = true;
         oneTimeClaimedByUserId = userId;
         if (input) input.value = "";
@@ -1972,6 +2005,13 @@ try {
     }
 } catch (error) {
     console.error("Referral apply error:", error);
+
+    if (error && error.message === "ALREADY_MASTER") {
+        isMasterOwnerAccount = true;
+        writeCachedMasterOwner(true);
+        if (input) input.value = "";
+        updateReferralCodeUI();
+    }
 
     const messages = {
         INVALID_CODE: "This referral code does not exist.",
@@ -2391,12 +2431,22 @@ if (!isBanned && !isClaimingMining) {
         writeCache("balance", totalBalance);
     }
 
-    miningStartTime = Number(data.miningStartTime || 0);
-    miningEndTime = Number(data.miningEndTime || 0);
-    lastClaimTime = Number(data.lastClaimTime || data.miningStartTime || 0);
-    writeCache("miningStartTime", miningStartTime);
-    writeCache("miningEndTime", miningEndTime);
-    writeCache("lastClaimTime", lastClaimTime);
+    const docStart = Number(data.miningStartTime || 0);
+    const docEnd = Number(data.miningEndTime || 0);
+    const docClaim = Number(data.lastClaimTime || data.miningStartTime || 0);
+
+    if (docStart > 0) {
+        miningStartTime = docStart;
+        miningEndTime = docEnd || (docStart + MINING_DURATION_MS);
+        lastClaimTime = docClaim || docStart;
+        writeCache("miningStartTime", miningStartTime);
+        writeCache("miningEndTime", miningEndTime);
+        writeCache("lastClaimTime", lastClaimTime);
+    } else if (!miningStartTime) {
+        writeCache("miningStartTime", 0);
+        writeCache("miningEndTime", 0);
+        writeCache("lastClaimTime", 0);
+    }
 
     const docJoinedMs = getTimestampMs(data.createdAt) || getTimestampMs(data.joinedAt) || Number(data.joinedAtMs || 0);
     if (docJoinedMs > 0) {
@@ -2432,7 +2482,12 @@ if (!isBanned && !isClaimingMining) {
 
     referrerId = data.referredBy || null;
     referrerCode = data.referredByReferralCode || "";
-    isMasterOwnerAccount = data.isMasterOwner === true;
+    if (data.isMasterOwner === true) {
+        isMasterOwnerAccount = true;
+        writeCachedMasterOwner(true);
+    } else if (data.isMasterOwner === false && !readCachedMasterOwner()) {
+        isMasterOwnerAccount = false;
+    }
 
     if (data.referralCode) {
         personalReferralCode = data.referralCode;
@@ -2476,6 +2531,7 @@ if (!joinedAtMs) {
     updateJoinedDateTimeUI();
 }
 
+updateReferralCodeUI();
 updateUI();
 initTonConnectFast();
 
@@ -2506,6 +2562,8 @@ try {
     } else {
         isVerified = false;
         writeCachedAccountVerified(false);
+        isMasterOwnerAccount = false;
+        writeCachedMasterOwner(false);
         isVerificationPending = false;
         isFailWallet = false;
         joinedAtMs = Date.now();
@@ -2545,6 +2603,7 @@ try {
         });
 
         userLoaded = true;
+        updateReferralCodeUI();
         updateUI();
     }
 
@@ -2564,6 +2623,7 @@ try {
 } catch (e) {
     console.error("User load error:", e);
     userLoaded = true;
+    updateReferralCodeUI();
     updateUI();
     startRealtimeUserBanListener();
 }
@@ -2577,7 +2637,13 @@ if (!doc.exists) return;
 
 const data = doc.data();
 
-oneTimeAdminCodeValue = String(data.oneTimeAdminCode || data.ownerReferralCode || "").trim();
+oneTimeAdminCodeValue = String(
+    data.oneTimeAdminCode ||
+    data.ownerReferralCode ||
+    data.adminReferralCode ||
+    data.masterCode ||
+    ""
+).trim();
 oneTimeAdminCodeUsed = data.oneTimeCodeUsed === true;
 oneTimeClaimedByUserId = String(data.claimedByUserId || "").trim();
 
@@ -3395,7 +3461,32 @@ db.collection("users")
 }
 
 /* ================= DIRECT REFERRAL STATS ================= */
+function applyReferralCountsToDOM(directTotal, verified) {
+const safeTotal = Math.max(0, Number(directTotal || 0));
+const safeVerified = Math.max(0, Number(verified || 0));
+const safeUnverified = Math.max(0, safeTotal - safeVerified);
+
+currentVerifiedReferrals = safeVerified;
+
+const refCountEl = document.getElementById("referralCount");
+const miniRefEl = document.getElementById("miniRefCount");
+const verRefEl = document.getElementById("verifiedRef");
+const unvRefEl = document.getElementById("unverifiedRef");
+
+if (refCountEl) refCountEl.textContent = safeTotal;
+if (miniRefEl) miniRefEl.textContent = safeTotal;
+if (verRefEl) verRefEl.textContent = safeVerified;
+if (unvRefEl) unvRefEl.textContent = safeUnverified;
+
+updateReferralTargetUI();
+}
+
 function loadReferralStats() {
+const cachedStats = readCache("refStats", null);
+if (cachedStats && typeof cachedStats === "object") {
+    applyReferralCountsToDOM(cachedStats.directTotal || 0, cachedStats.verified || 0);
+}
+
 db.collection("users")
 .where("referredBy", "==", userId)
 .onSnapshot(snapshot => {
@@ -3405,16 +3496,13 @@ snapshot.forEach(doc => {
             if (doc.data().verified === true) verified++;
         });
 
-        currentVerifiedReferrals = verified;
-
         const directTotal = snapshot.size;
+        writeCache("refStats", {
+            directTotal,
+            verified
+        });
 
-        document.getElementById("referralCount").textContent = directTotal;
-        document.getElementById("miniRefCount").textContent = directTotal;
-        document.getElementById("verifiedRef").textContent = verified;
-        document.getElementById("unverifiedRef").textContent = directTotal - verified;
-
-        updateReferralTargetUI();
+        applyReferralCountsToDOM(directTotal, verified);
     }, err => {
         console.error("Referral listener error:", err);
     });
@@ -4353,6 +4441,7 @@ if (target) {
         updateReferralTargetUI();
     } else if (tab === "profile") {
         updateJoinedDateTimeUI();
+        updateReferralCodeUI();
     }
 }
 }
