@@ -476,10 +476,7 @@ button{font-family:inherit;cursor:pointer}
     </div>
 </section>
 <section class="container" id="tab-leaderboard">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%">
-        <div class="section-heading" style="margin-bottom:0"><span>🏆</span> Global Leaderboard</div>
-        <button type="button" class="back-btn" id="refreshLeaderboardBtn" onclick="loadLeaderboard(true)">↻ Refresh</button>
-    </div>
+    <div class="section-heading"><span>🏆</span> Global Leaderboard</div>
     <div class="history-switch">
         <button type="button" class="history-tab-btn active" id="lbTabToken" onclick="setLeaderboardMode('token')">💎 Tokens</button>
         <button type="button" class="history-tab-btn" id="lbTabReferral" onclick="setLeaderboardMode('referral')">🎯 Referrals</button>
@@ -747,7 +744,7 @@ let oneTimeAdminCodeValue = "";
 let oneTimeAdminCodeUsed = false;
 let oneTimeClaimedByUserId = "";
 
-const MINING_DURATION_HOURS = 24;
+const MINING_DURATION_HOURS = 8;
 const MINING_DURATION_MS = MINING_DURATION_HOURS * 60 * 60 * 1000;
 
 /* ================= USER ================= */
@@ -906,10 +903,7 @@ let latestTasksSnapshot = null;
 let activeTabName = "mine";
 
 let leaderboardMode = "token";
-let leaderboardRawDocs = Array.isArray(readCache("lb_docs", null)) ? readCache("lb_docs", []) : [];
-let lastLeaderboardFetchMs = Number(readCache("lb_fetched_at", 0) || 0);
-let leaderboardFetching = false;
-const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+let leaderboardRawDocs = [];
 
 const cachedSettings = readCache("settings_cfg", null);
 if (cachedSettings && typeof cachedSettings === "object") {
@@ -2557,7 +2551,8 @@ try {
                 telegramId: telegramIdNumber,
                 name: userName,
                 username: userUsername,
-                verified: isVerified
+                verified: isVerified,
+                lastSeen: firebase.firestore.FieldValue.serverTimestamp()
             };
             if (!getTimestampMs(data.createdAt) && !getTimestampMs(data.joinedAt)) {
                 metaPatch.createdAt = firebase.firestore.FieldValue.serverTimestamp();
@@ -2621,6 +2616,10 @@ try {
         loadTasks();
         loadReferralStats();
     }, 30);
+
+    setTimeout(() => {
+        loadLeaderboard();
+    }, 350);
 } catch (e) {
     console.error("User load error:", e);
     userLoaded = true;
@@ -3181,7 +3180,7 @@ document.addEventListener("visibilitychange", () => {
 if (!document.hidden && activeTabName === "tasks") renderTasksList();
 });
 
-/* ================= LEADERBOARD (UNLIMITED, CACHED ON-DEMAND) ================= */
+/* ================= LEADERBOARD (UNLIMITED) ================= */
 function setLeaderboardMode(mode) {
 leaderboardMode = mode;
 
@@ -3423,27 +3422,21 @@ restRows.forEach(entry => {
 });
 }
 
-async function loadLeaderboard(forceRefresh = false) {
-const container = document.getElementById("liveLeaderboardList");
-const refreshBtn = document.getElementById("refreshLeaderboardBtn");
-const now = Date.now();
-const isCacheFresh = leaderboardRawDocs.length > 0 && (now - lastLeaderboardFetchMs) < LEADERBOARD_CACHE_TTL_MS;
-
-if (leaderboardRawDocs.length > 0) {
+let leaderboardListenerStarted = false;
+function loadLeaderboard() {
+if (leaderboardListenerStarted) {
     renderLeaderboardRows();
+    return;
 }
+leaderboardListenerStarted = true;
 
-if (leaderboardFetching) return;
-if (!forceRefresh && isCacheFresh) return;
-
-leaderboardFetching = true;
-if (refreshBtn) refreshBtn.disabled = true;
+const container = document.getElementById("liveLeaderboardList");
 if (container && !leaderboardRawDocs.length) {
     container.innerHTML = '<div class="empty-state">Loading all miners...</div>';
 }
 
-try {
-    const snapshot = await db.collection("users").get();
+db.collection("users")
+.onSnapshot(snapshot => {
     const list = [];
     snapshot.forEach(doc => {
         const d = doc.data() || {};
@@ -3458,22 +3451,13 @@ try {
         });
     });
     leaderboardRawDocs = list;
-    lastLeaderboardFetchMs = Date.now();
-    writeCache("lb_docs", list);
-    writeCache("lb_fetched_at", lastLeaderboardFetchMs);
     renderLeaderboardRows();
-    if (forceRefresh) {
-        showToast("Leaderboard updated", "success");
-    }
-} catch (err) {
-    console.error("Leaderboard fetch error:", err);
-    if (container && !leaderboardRawDocs.length) {
+}, err => {
+    console.error("Leaderboard listener error:", err);
+    if (container) {
         container.innerHTML = '<div class="empty-state">Unable to load leaderboard right now.</div>';
     }
-} finally {
-    leaderboardFetching = false;
-    if (refreshBtn) refreshBtn.disabled = false;
-}
+});
 }
 
 /* ================= DIRECT REFERRAL STATS ================= */
@@ -3801,9 +3785,9 @@ try {
     if (claimedAmount > 0) {
         showToast(`Claimed +${formatMtr(claimedAmount, 2)} MTR`, "success");
     } else if (startedSession) {
-        showToast("24h mining session started", "success");
+        showToast("8h mining session started", "success");
     } else {
-        showToast("24h mining session refreshed", "success");
+        showToast("8h mining session refreshed", "success");
     }
 } catch (e) {
     console.error("Mining claim error:", e);
@@ -4451,7 +4435,7 @@ if (target) {
         if (!latestTasksSnapshot) loadTasks();
         else renderTasksList();
     } else if (tab === "leaderboard") {
-        loadLeaderboard(false);
+        loadLeaderboard();
     } else if (tab === "friends") {
         updateReferralCodeUI();
         updateReferralTargetUI();
