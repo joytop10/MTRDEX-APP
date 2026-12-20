@@ -4149,11 +4149,17 @@ try {
                 balance: Number(d.balance || 0),
                 verified: d.verified === true,
                 banned: d.banned === true,
-                referredBy: d.referredBy || "",
+                referredBy: "",
+                referralCode: d.referralCode || "",
+                _raw: d,
                 verifiedRefs: 0,
                 verifiedTeamCount: 0
             });
         });
+        const lbParentById = buildUplineParentMap(
+            Array.from(usersById.values()).map(u => ({ id: u.id, data: u._raw }))
+        );
+        usersById.forEach(u => { u.referredBy = lbParentById.get(u.id) || ""; });
 
         usersById.forEach(member => {
             if (!member.verified || member.banned || !member.referredBy) return;
@@ -4245,22 +4251,60 @@ if (unvRefEl) unvRefEl.textContent = safeUnverified;
 updateReferralTargetUI();
 }
 
+function buildUplineParentMap(userDocs) {
+const codeToOwner = new Map();
+userDocs.forEach(({ id, data }) => {
+    const code = String(data.referralCode || "").trim().toUpperCase();
+    if (code) codeToOwner.set(code, id);
+});
+const parentById = new Map();
+userDocs.forEach(({ id, data }) => {
+    let parent = "";
+    const rawCandidates = [data.referredBy, data.referrerId];
+    for (const raw of rawCandidates) {
+        const value = String(raw || "").trim();
+        if (!value) continue;
+        if (/^UID_\d+$/.test(value)) { parent = value; break; }
+        if (/^\d{5,20}$/.test(value)) { parent = "UID_" + value; break; }
+        const byCode = codeToOwner.get(value.toUpperCase());
+        if (byCode) { parent = byCode; break; }
+    }
+    if (!parent && data.referredByTelegramId) {
+        parent = "UID_" + String(data.referredByTelegramId).trim();
+    }
+    if (!parent) {
+        const codeCandidates = [data.referredByReferralCode, data.referralCodeUsed];
+        for (const raw of codeCandidates) {
+            const byCode = codeToOwner.get(String(raw || "").trim().toUpperCase());
+            if (byCode) { parent = byCode; break; }
+        }
+    }
+    if (parent && parent !== id) parentById.set(id, parent);
+});
+return parentById;
+}
+
+let referralStatsListenerStarted = false;
 function loadReferralStats() {
 const cachedStats = readCache("refStats", null);
 if (cachedStats && typeof cachedStats === "object") {
     applyReferralCountsToDOM(cachedStats.directTotal || 0, cachedStats.verified || 0);
 }
 
+if (referralStatsListenerStarted) return;
+referralStatsListenerStarted = true;
 db.collection("users")
-.where("referredBy", "==", userId)
 .onSnapshot(snapshot => {
+const userDocs = [];
+snapshot.forEach(doc => userDocs.push({ id: doc.id, data: doc.data() || {} }));
+const parentById = buildUplineParentMap(userDocs);
 let verified = 0;
-
-snapshot.forEach(doc => {
-            if (doc.data().verified === true) verified++;
+let directTotal = 0;
+userDocs.forEach(({ id, data }) => {
+            if (parentById.get(id) !== userId) return;
+            directTotal++;
+            if (data.verified === true) verified++;
         });
-
-        const directTotal = snapshot.size;
         if (window.__lastSyncedVerifiedRefs !== verified) {
             window.__lastSyncedVerifiedRefs = verified;
             db.collection("users").doc(userId).set({ verifiedRefs: verified }, { merge: true }).catch(() => {});
@@ -5358,34 +5402,50 @@ document.getElementById("teamSearchInfo").textContent =
 
 try {
     const multiLevelMembers = [];
+    const allSnap = await db.collection("users").get();
+    const userDocs = [];
+    const dataById = new Map();
+    allSnap.forEach(doc => {
+        const data = doc.data() || {};
+        userDocs.push({ id: doc.id, data });
+        dataById.set(doc.id, data);
+    });
+    const parentById = buildUplineParentMap(userDocs);
+    const childrenByParent = new Map();
+    parentById.forEach((parentId, childId) => {
+        if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, []);
+        childrenByParent.get(parentId).push(childId);
+    });
+
     const visitedUids = new Set([userId]);
     let currentFrontier = [userId];
     let currentLevel = 1;
 
     while (currentFrontier.length > 0 && currentLevel <= MAX_TEAM_LEVEL) {
-        const childDocs = await fetchDirectChildrenByUplineIds(currentFrontier);
         const nextFrontier = [];
 
-        for (const item of childDocs) {
-            if (visitedUids.has(item.id)) continue;
-            visitedUids.add(item.id);
-            nextFrontier.push(item.id);
+        for (const parentId of currentFrontier) {
+            for (const childId of (childrenByParent.get(parentId) || [])) {
+                if (visitedUids.has(childId)) continue;
+                visitedUids.add(childId);
+                nextFrontier.push(childId);
 
-            const data = item.data || {};
-            const memberJoinedMs = getMemberJoinedMs(data);
-            multiLevelMembers.push({
-                uid: item.id,
-                telegramId: data.telegramId
-                    ? String(data.telegramId)
-                    : getTelegramIdFromUID(item.id),
-                username: data.username || "",
-                name: data.name || data.firstName || "Miner",
-                verified: data.verified === true,
-                referredBy: data.referredBy || "",
-                level: currentLevel,
-                joinedMs: memberJoinedMs,
-                joinedText: formatDateTimeLabel(memberJoinedMs, "Date Not Recorded")
-            });
+                const data = dataById.get(childId) || {};
+                const memberJoinedMs = getMemberJoinedMs(data);
+                multiLevelMembers.push({
+                    uid: childId,
+                    telegramId: data.telegramId
+                        ? String(data.telegramId)
+                        : getTelegramIdFromUID(childId),
+                    username: data.username || "",
+                    name: data.name || data.firstName || "Miner",
+                    verified: data.verified === true,
+                    referredBy: parentId,
+                    level: currentLevel,
+                    joinedMs: memberJoinedMs,
+                    joinedText: formatDateTimeLabel(memberJoinedMs, "Date Not Recorded")
+                });
+            }
         }
 
         currentFrontier = nextFrontier;
@@ -5618,6 +5678,7 @@ if (target) {
     } else if (tab === "leaderboard") {
         loadLeaderboard(false);
     } else if (tab === "friends") {
+        loadReferralStats();
         updateReferralCodeUI();
         updateReferralTargetUI();
     } else if (tab === "profile") {
