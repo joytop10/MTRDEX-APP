@@ -3113,11 +3113,12 @@ db.collection("withdrawals")
 function applyUserDocSnapshot(data = {}, docExists = true) {
 applyBanState(data.banned === true);
 
+if (!isBanned && data.balance !== undefined) {
+    totalBalance = Math.round((Number(data.balance) || 0) * 100) / 100;
+    writeCache("balance", totalBalance);
+}
+
 if (!isBanned && !isClaimingMining) {
-    if (data.balance !== undefined) {
-        totalBalance = Number(data.balance) || 0;
-        writeCache("balance", totalBalance);
-    }
 
     const docStart = Number(data.miningStartTime || 0);
     const docEnd = Number(data.miningEndTime || 0);
@@ -3204,13 +3205,17 @@ if (!isBanned && !isClaimingMining) {
 }
 }
 
+let realtimeUserListenerStarted = false;
 function startRealtimeUserBanListener() {
+if (realtimeUserListenerStarted) return;
+realtimeUserListenerStarted = true;
 db.collection("users").doc(userId).onSnapshot(doc => {
 if (!doc.exists) return;
 userLoaded = true;
 applyUserDocSnapshot(doc.data() || {}, true);
 }, err => console.error("User listener error:", err));
 }
+startRealtimeUserBanListener();
 
 async function loadUserData() {
 if (!joinedAtMs) {
@@ -4779,6 +4784,23 @@ const addrEl = document.getElementById("myMtrReceiveAddress");
 if (addrEl) addrEl.textContent = getMyMtrAddress();
 }
 
+async function refreshMyBalanceFromServer() {
+try {
+    const doc = await db.collection("users").doc(userId).get({ source: "server" });
+    if (doc.exists) {
+        const data = doc.data() || {};
+        if (data.balance !== undefined) {
+            totalBalance = Math.round((Number(data.balance) || 0) * 100) / 100;
+            writeCache("balance", totalBalance);
+        }
+        updateUI();
+        refreshWalletBalanceUI();
+    }
+} catch (e) {
+    console.error("Balance refresh error:", e);
+}
+}
+
 function openMtrWallet() {
 if (isBanned) return;
 const screen = document.getElementById("mtrWalletScreen");
@@ -4786,6 +4808,7 @@ if (!screen) return;
 screen.classList.add("active");
 screen.scrollTop = 0;
 refreshWalletBalanceUI();
+refreshMyBalanceFromServer();
 setWalletTab(mtrWalletTab || "send");
 /* Save the public receive address on the profile for admin lookup. */
 db.collection("users").doc(userId).set({
@@ -4817,8 +4840,8 @@ if (tab === "withdraw") {
         if (closedCard) closedCard.classList.add("active");
     }
 }
-if (tab === "receive") renderMtrReceiveQr();
-if (tab === "history") loadWalletHistory();
+if (tab === "receive") { renderMtrReceiveQr(); refreshMyBalanceFromServer(); }
+if (tab === "history") { refreshMyBalanceFromServer(); loadWalletHistory(true); }
 }
 
 async function copyMtrReceiveAddress() {
@@ -4940,14 +4963,13 @@ try {
 
         receiverName = recipientData.name || recipientData.firstName || "MTR User";
         const newSenderBalance = Math.round((senderBalance - amount) * 100) / 100;
-        const newRecipientBalance = Math.round((Number(recipientData.balance || 0) + amount) * 100) / 100;
 
         transaction.set(senderRef, {
-            balance: newSenderBalance,
+            balance: firebase.firestore.FieldValue.increment(-amount),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
         transaction.set(recipientRef, {
-            balance: newRecipientBalance,
+            balance: firebase.firestore.FieldValue.increment(amount),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
 
