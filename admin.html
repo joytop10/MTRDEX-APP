@@ -6,200 +6,606 @@
     <title>MTR Master - Secure Admin Panel</title>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
-    <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
     <style>
         :root {
-            --bg-dark: #060B14;
-            --card-bg: #0D1522;
+            --bg-dark: #050B16;
+            --bg-soft: #081426;
+            --card-bg: rgba(13, 27, 48, 0.72);
+            --card-solid: #0C1A30;
             --gold-light: #F5C443;
             --gold-dark: #C68B17;
             --neon-blue: #0077FF;
-            --cyan-glow: #00D4FF;
-            --text-main: #FFFFFF;
-            --text-muted: #8E9BAE;
-            --danger: #FF453A;
-            --success: #32D74B;
-            --warning: #FF9F0A;
+            --cyan-glow: #22D3EE;
+            --text-main: #F4F8FF;
+            --text-muted: #93A5BE;
+            --danger: #FF5A52;
+            --success: #34D399;
+            --warning: #FBBF24;
+            --border: rgba(125, 211, 252, 0.14);
+            --border-strong: rgba(125, 211, 252, 0.28);
+            --shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+            --radius: 16px;
         }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
-        body { background-color: var(--bg-dark); color: var(--text-main); min-height: 100vh; padding: 16px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+        html { scroll-behavior: smooth; }
+        body {
+            color: var(--text-main); min-height: 100vh; padding: 14px;
+            background:
+                radial-gradient(900px 480px at 85% -10%, rgba(0, 119, 255, 0.20), transparent 60%),
+                radial-gradient(700px 420px at -10% 0%, rgba(34, 211, 238, 0.12), transparent 55%),
+                radial-gradient(600px 500px at 50% 115%, rgba(245, 196, 67, 0.07), transparent 60%),
+                linear-gradient(180deg, #071224 0%, var(--bg-dark) 45%, #04080F 100%);
+            background-attachment: fixed;
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(125, 211, 252, 0.25); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(125, 211, 252, 0.45); }
+        ::selection { background: rgba(34, 211, 238, 0.35); }
 
+        /* ---------- Login ---------- */
         #loginOverlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: var(--bg-dark); z-index: 9999;
-            display: flex; justify-content: center; align-items: center; padding: 20px;
+            position: fixed; inset: 0; z-index: 9999; padding: 20px;
+            display: flex; justify-content: center; align-items: center;
+            background:
+                radial-gradient(700px 420px at 80% -10%, rgba(0, 119, 255, 0.28), transparent 60%),
+                radial-gradient(560px 380px at 10% 110%, rgba(245, 196, 67, 0.12), transparent 60%),
+                linear-gradient(180deg, #071224, #04080F);
         }
         .login-box {
-            background: var(--card-bg); border: 1px solid var(--gold-light);
-            border-radius: 16px; padding: 30px 24px; width: 100%; max-width: 360px; text-align: center;
+            width: 100%; max-width: 380px; text-align: center;
+            padding: 34px 26px 28px; border-radius: 22px;
+            background: linear-gradient(165deg, rgba(20, 42, 74, 0.92), rgba(8, 18, 36, 0.95));
+            border: 1px solid rgba(245, 196, 67, 0.35);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(14px);
         }
+        .login-box h2 { font-size: 21px; font-weight: 800; letter-spacing: 0.3px; }
+        .login-box .form-control { text-align: center; font-size: 15px; padding: 13px; letter-spacing: 2px; }
 
+        /* ---------- Header ---------- */
         .header {
+            position: sticky; top: 10px; z-index: 60;
             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
-            padding: 15px 20px; background: var(--card-bg); border: 1px solid rgba(0, 119, 255, 0.3);
-            border-radius: 14px; margin-bottom: 20px;
+            padding: 13px 18px; margin-bottom: 14px; border-radius: var(--radius);
+            background: linear-gradient(120deg, rgba(16, 38, 70, 0.92), rgba(8, 20, 40, 0.92));
+            border: 1px solid var(--border-strong);
+            box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+            backdrop-filter: blur(14px);
         }
-        .header h2 { color: var(--gold-light); font-size: 19px; }
+        .header h2 {
+            font-size: 18px; font-weight: 800; letter-spacing: 0.3px;
+            background: linear-gradient(90deg, #FFE9A8, var(--gold-light) 55%, var(--cyan-glow));
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
 
+        /* ---------- Stats ---------- */
         .stats-grid {
-            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px; margin-bottom: 14px;
         }
         .stat-card {
-            background: var(--card-bg); border: 1px solid rgba(245, 196, 67, 0.3);
-            border-radius: 14px; padding: 15px; text-align: center;
+            position: relative; overflow: hidden; text-align: center;
+            padding: 14px 10px 12px; border-radius: 14px;
+            background: linear-gradient(160deg, rgba(22, 46, 82, 0.85), rgba(9, 20, 40, 0.9));
+            border: 1px solid var(--border);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            transition: transform .18s ease, border-color .18s ease;
         }
-        .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
-        .stat-value { font-size: 22px; font-weight: 800; color: var(--gold-light); margin-top: 6px; }
+        .stat-card::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--cyan-glow), var(--neon-blue), var(--gold-light));
+            opacity: 0.85;
+        }
+        .stat-card:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+        .stat-label { font-size: 10.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; }
+        .stat-value { font-size: 22px; font-weight: 800; color: var(--gold-light); margin-top: 5px; font-variant-numeric: tabular-nums; }
 
+        /* ---------- Tabs ---------- */
         .admin-tabs {
-            display: flex; gap: 8px; overflow-x: auto; margin-bottom: 18px; padding-bottom: 5px;
+            display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; padding: 6px;
+            border-radius: 14px; scrollbar-width: none;
+            background: rgba(8, 20, 40, 0.75); border: 1px solid var(--border);
+            backdrop-filter: blur(12px);
         }
+        .admin-tabs::-webkit-scrollbar { display: none; }
         .tab-btn {
-            padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(0, 119, 255, 0.3);
-            background: var(--card-bg); color: var(--text-muted); font-size: 13px; font-weight: bold;
-            cursor: pointer; white-space: nowrap;
+            flex: 1 0 auto; padding: 10px 16px; border-radius: 10px;
+            border: 1px solid transparent; background: transparent;
+            color: var(--text-muted); font-size: 13px; font-weight: 700;
+            cursor: pointer; white-space: nowrap; transition: all .18s ease;
         }
+        .tab-btn:hover { color: #FFF; background: rgba(125, 211, 252, 0.08); }
         .tab-btn.active {
-            background: linear-gradient(90deg, var(--gold-light), var(--gold-dark));
-            color: #000; border-color: var(--gold-light);
+            background: linear-gradient(120deg, #38E1FF, #0090FF);
+            color: #02131F; border-color: rgba(56, 225, 255, 0.6);
+            box-shadow: 0 6px 18px rgba(0, 160, 255, 0.35);
         }
-
         .tab-content { display: none; }
-        .tab-content.active { display: block; }
+        .tab-content.active { display: block; animation: tabFade .25s ease; }
+        @keyframes tabFade { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 
+        /* ---------- Cards & sections ---------- */
         .section-card {
-            background: var(--card-bg); border: 1px solid rgba(0, 119, 255, 0.3);
-            border-radius: 14px; padding: 18px; margin-bottom: 18px;
+            padding: 16px; margin-bottom: 14px; border-radius: var(--radius);
+            background: linear-gradient(165deg, rgba(18, 40, 72, 0.78), rgba(8, 19, 38, 0.88));
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
         }
         .section-title {
-            font-size: 15px; font-weight: 700; color: var(--gold-light); margin-bottom: 14px;
+            font-size: 15px; font-weight: 800; color: var(--gold-light);
+            margin-bottom: 13px; padding-bottom: 10px;
+            border-bottom: 1px solid rgba(125, 211, 252, 0.12);
             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
         }
+        .info-highlight-box {
+            padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; font-size: 12.5px; line-height: 1.55;
+            background: rgba(6, 18, 36, 0.85);
+            border: 1px solid rgba(34, 211, 238, 0.28);
+            box-shadow: inset 3px 0 0 rgba(34, 211, 238, 0.55);
+        }
+        .target-row-card {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 11px 14px; margin-bottom: 9px; border-radius: 12px;
+            background: rgba(6, 18, 36, 0.85); border: 1px solid var(--border);
+            transition: border-color .18s ease;
+        }
+        .target-row-card:hover { border-color: var(--border-strong); }
 
-        .withdraw-mode-switch {
-            display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
-        }
+        /* ---------- Withdraw panels ---------- */
+        .withdraw-mode-switch { display: flex; gap: 8px; margin-bottom: 13px; flex-wrap: wrap; }
         .withdraw-mode-btn {
-            padding: 10px 18px; border-radius: 10px; border: 1px solid rgba(0, 212, 255, 0.35);
-            background: #060B14; color: var(--text-muted); font-size: 13px; font-weight: 700;
-            cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 18px; border-radius: 11px; cursor: pointer;
+            border: 1px solid rgba(34, 211, 238, 0.32);
+            background: rgba(6, 18, 36, 0.85); color: var(--text-muted);
+            font-size: 13px; font-weight: 700;
+            display: inline-flex; align-items: center; gap: 8px; transition: all .18s ease;
         }
+        .withdraw-mode-btn:hover { color: #FFF; }
         .withdraw-mode-btn.active {
-            background: linear-gradient(90deg, var(--gold-light), var(--gold-dark));
-            color: #000; border-color: var(--gold-light);
+            background: linear-gradient(120deg, var(--gold-light), var(--gold-dark));
+            color: #1A1200; border-color: var(--gold-light);
+            box-shadow: 0 6px 18px rgba(245, 196, 67, 0.30);
         }
         .withdraw-sub-card {
-            background: #060B14; border: 1px solid rgba(0, 119, 255, 0.25);
-            border-radius: 12px; padding: 14px; min-width: 0;
+            min-width: 0; padding: 13px; border-radius: 14px;
+            background: rgba(5, 13, 27, 0.88); border: 1px solid var(--border);
         }
-        .withdraw-sub-card.incomplete-box { border-color: rgba(255, 159, 10, 0.45); }
-        .withdraw-sub-card.completed-box { border-color: rgba(50, 215, 75, 0.45); }
+        .withdraw-sub-card.incomplete-box { border-color: rgba(251, 191, 36, 0.42); box-shadow: inset 3px 0 0 rgba(251, 191, 36, 0.6); }
+        .withdraw-sub-card.completed-box { border-color: rgba(52, 211, 153, 0.42); box-shadow: inset 3px 0 0 rgba(52, 211, 153, 0.6); }
         .withdraw-sub-header {
-            display: flex; justify-content: space-between; align-items: center;
-            flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px;
-            border-bottom: 1px solid rgba(255,255,255,0.08);
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+            margin-bottom: 10px; padding-bottom: 9px;
+            border-bottom: 1px solid rgba(125, 211, 252, 0.12);
+            font-weight: 800; font-size: 13.5px;
         }
-
-        .form-control {
-            width: 100%; padding: 11px 12px; background: #060B14; border: 1px solid rgba(0, 119, 255, 0.4);
-            border-radius: 8px; color: #FFF; font-size: 13px; margin-bottom: 10px;
-        }
-        .form-control:focus { outline: none; border-color: var(--gold-light); }
-
-        .main-btn {
-            padding: 10px 16px; border-radius: 8px; border: none; font-size: 12px; font-weight: bold;
-            cursor: pointer; text-transform: uppercase; transition: 0.2s;
-        }
-        .btn-primary { background: linear-gradient(90deg, var(--neon-blue), #0051B3); color: #FFF; }
-        .btn-success { background: var(--success); color: #000; }
-        .btn-danger { background: var(--danger); color: #FFF; }
-        .btn-warning { background: var(--warning); color: #000; }
-        .btn-gold { background: linear-gradient(90deg, var(--gold-light), var(--gold-dark)); color: #000; }
-
-        .copy-mini-btn {
-            padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(0, 212, 255, 0.4);
-            background: rgba(0, 212, 255, 0.12); color: var(--cyan-glow); font-size: 10px;
-            font-weight: bold; cursor: pointer; margin-left: 5px;
-        }
-        .copy-mini-btn:hover { background: rgba(0, 212, 255, 0.25); }
-
         .date-filter-bar {
-            display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;
-            background: #060B14; padding: 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.08);
+            display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+            padding: 11px 12px; margin-bottom: 12px; border-radius: 12px;
+            background: rgba(6, 18, 36, 0.85); border: 1px solid var(--border);
         }
         .date-summary-box {
-            background: rgba(0, 119, 255, 0.08); border: 1px solid rgba(0, 212, 255, 0.25);
-            border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 12px; color: var(--cyan-glow);
             display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+            padding: 11px 13px; margin-bottom: 13px; border-radius: 12px;
+            font-size: 12.5px; font-weight: 600; color: var(--cyan-glow);
+            background: rgba(0, 119, 255, 0.09); border: 1px solid rgba(34, 211, 238, 0.28);
         }
+
+        /* ---------- Forms & buttons ---------- */
+        .form-control {
+            width: 100%; padding: 11px 13px; margin-bottom: 10px; border-radius: 11px;
+            background: rgba(4, 11, 23, 0.92); color: #FFF; font-size: 13.5px;
+            border: 1px solid rgba(125, 211, 252, 0.25);
+            transition: border-color .18s ease, box-shadow .18s ease;
+        }
+        .form-control::placeholder { color: #5E7191; }
+        .form-control:focus {
+            outline: none; border-color: var(--cyan-glow);
+            box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16);
+        }
+        input[type="date"].form-control { color-scheme: dark; }
+        label { font-weight: 600; }
+
+        .main-btn {
+            padding: 10px 16px; border-radius: 11px; border: 1px solid transparent;
+            font-size: 12px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
+            cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
+        }
+        .main-btn:hover { transform: translateY(-1px); filter: brightness(1.07); }
+        .main-btn:active { transform: translateY(0); }
+        .btn-primary { background: linear-gradient(120deg, #1E9BFF, #0063D6); color: #FFF; box-shadow: 0 6px 16px rgba(0, 119, 255, 0.32); }
+        .btn-success { background: linear-gradient(120deg, #3EE6A8, #12B981); color: #03241A; box-shadow: 0 6px 16px rgba(52, 211, 153, 0.28); }
+        .btn-danger { background: linear-gradient(120deg, #FF7A6B, #E8322A); color: #FFF; box-shadow: 0 6px 16px rgba(255, 69, 58, 0.30); }
+        .btn-warning { background: linear-gradient(120deg, #FFD34D, #F59E0B); color: #241A00; box-shadow: 0 6px 16px rgba(251, 191, 36, 0.28); }
+        .btn-gold { background: linear-gradient(120deg, #FFDE7A, var(--gold-light) 45%, var(--gold-dark)); color: #1A1200; box-shadow: 0 6px 18px rgba(245, 196, 67, 0.32); }
+
+        .copy-mini-btn {
+            padding: 2px 8px; margin-left: 5px; border-radius: 7px; cursor: pointer;
+            border: 1px solid rgba(34, 211, 238, 0.42);
+            background: rgba(34, 211, 238, 0.12); color: var(--cyan-glow);
+            font-size: 10px; font-weight: 800; transition: background .15s ease;
+        }
+        .copy-mini-btn:hover { background: rgba(34, 211, 238, 0.28); }
 
         .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
         .filter-chip {
-            padding: 6px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
-            background: #060B14; border: 1px solid rgba(255,255,255,0.15); color: var(--text-muted);
+            padding: 7px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; cursor: pointer;
+            background: rgba(6, 18, 36, 0.85); border: 1px solid rgba(255, 255, 255, 0.14);
+            color: var(--text-muted); transition: all .16s ease;
         }
-        .filter-chip.active { border-color: var(--cyan-glow); color: var(--cyan-glow); background: rgba(0, 212, 255, 0.1); }
+        .filter-chip:hover { color: #FFF; }
+        .filter-chip.active {
+            border-color: var(--cyan-glow); color: #03222E;
+            background: linear-gradient(120deg, #38E1FF, #00B4DB);
+            box-shadow: 0 5px 14px rgba(34, 211, 238, 0.32);
+        }
 
-        .table-responsive { width: 100%; overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12px; }
-        th, td { padding: 11px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); white-space: nowrap; }
-        th { color: var(--gold-light); background: rgba(6, 11, 20, 0.8); }
-        tr:hover { background: rgba(0, 119, 255, 0.05); }
+        /* ---------- Tables ---------- */
+        .table-responsive {
+            width: 100%; overflow-x: auto; border-radius: 12px;
+            border: 1px solid var(--border); background: rgba(4, 11, 23, 0.55);
+        }
+        table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
+        th, td { padding: 10px; border-bottom: 1px solid rgba(125, 211, 252, 0.08); white-space: nowrap; vertical-align: middle; }
+        th {
+            position: sticky; top: 0; z-index: 2;
+            color: var(--cyan-glow); font-size: 11px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.6px;
+            background: linear-gradient(180deg, #10294C, #0A1C38);
+            border-bottom: 1px solid rgba(34, 211, 238, 0.30);
+        }
+        tbody tr { transition: background .14s ease; }
+        tbody tr:nth-child(even) { background: rgba(125, 211, 252, 0.03); }
+        tbody tr:hover { background: rgba(0, 160, 255, 0.09); }
+        td { color: #E6EEF9; font-variant-numeric: tabular-nums; }
 
         .action-btns { display: flex; gap: 5px; flex-wrap: wrap; }
-        .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
-        .badge-verified { background: rgba(50, 215, 75, 0.15); color: var(--success); }
-        .badge-unverified { background: rgba(255, 69, 58, 0.15); color: var(--danger); }
-        .badge-banned { background: #FF453A; color: #FFF; }
-        .badge-master { background: rgba(245, 196, 67, 0.18); color: var(--gold-light); border: 1px solid rgba(245, 196, 67, 0.45); }
+        .action-btns .main-btn { padding: 6px 10px; font-size: 10.5px; border-radius: 8px; }
+        .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.3px; }
+        .badge-verified { background: rgba(52, 211, 153, 0.15); color: var(--success); border: 1px solid rgba(52, 211, 153, 0.4); }
+        .badge-unverified { background: rgba(255, 90, 82, 0.13); color: #FF8A80; border: 1px solid rgba(255, 90, 82, 0.38); }
+        .badge-banned { background: linear-gradient(120deg, #FF7A6B, #E8322A); color: #FFF; }
+        .badge-master { background: rgba(245, 196, 67, 0.16); color: var(--gold-light); border: 1px solid rgba(245, 196, 67, 0.48); }
 
-        .target-row-card {
-            display: flex; justify-content: space-between; align-items: center;
-            background: #060B14; border: 1px solid rgba(255,255,255,0.1);
-            border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; gap: 10px;
-        }
-
-        .info-highlight-box {
-            background: #060B14; border: 1px solid rgba(0, 212, 255, 0.25);
-            border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; font-size: 12px;
-        }
-
+        /* ---------- Modal / dialog / toast ---------- */
         .modal {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 1000; padding: 20px;
+            display: none; position: fixed; inset: 0; z-index: 1000; padding: 18px;
+            background: rgba(2, 6, 14, 0.82); backdrop-filter: blur(6px);
+            justify-content: center; align-items: center;
         }
         .modal-content {
-            background: var(--card-bg); border: 1px solid var(--gold-light);
-            border-radius: 14px; width: 100%; max-width: 420px; padding: 20px; max-height: 80vh; overflow-y: auto;
+            width: 100%; max-width: 440px; max-height: 82vh; overflow-y: auto;
+            padding: 20px; border-radius: 18px;
+            background: linear-gradient(165deg, #12294C, #081630);
+            border: 1px solid rgba(245, 196, 67, 0.38);
+            box-shadow: 0 26px 64px rgba(0, 0, 0, 0.6);
         }
-
         .admin-toast {
-            position: fixed; bottom: 22px; left: 50%;
+            position: fixed; bottom: 22px; left: 50%; z-index: 12000;
             transform: translateX(-50%) translateY(12px);
-            background: #132138; color: #FFF;
-            border: 1px solid var(--gold-light);
-            padding: 10px 18px; border-radius: 10px;
+            padding: 11px 20px; border-radius: 99px; white-space: nowrap;
+            background: linear-gradient(120deg, #14315C, #0B1E3C); color: #FFF;
+            border: 1px solid rgba(245, 196, 67, 0.55);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
             font-size: 12.5px; font-weight: 700;
             opacity: 0; pointer-events: none;
             transition: opacity .2s ease, transform .2s ease;
-            z-index: 12000; white-space: nowrap;
         }
         .admin-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
         .admin-dialog-backdrop {
-            position: fixed; inset: 0; z-index: 11500;
+            position: fixed; inset: 0; z-index: 11500; padding: 18px;
             display: none; align-items: center; justify-content: center;
-            padding: 20px; background: rgba(6, 11, 20, 0.85); backdrop-filter: blur(5px);
+            background: rgba(2, 6, 14, 0.84); backdrop-filter: blur(6px);
         }
         .admin-dialog-backdrop.active { display: flex; }
         .admin-dialog-card {
-            width: 100%; max-width: 380px; background: var(--card-bg);
-            border: 1px solid var(--gold-light); border-radius: 16px; padding: 20px;
+            width: 100%; max-width: 390px; padding: 21px; border-radius: 18px;
+            background: linear-gradient(165deg, #12294C, #081630);
+            border: 1px solid rgba(245, 196, 67, 0.42);
+            box-shadow: 0 26px 64px rgba(0, 0, 0, 0.6);
         }
         .admin-dialog-title { font-size: 16px; font-weight: 800; color: var(--gold-light); margin-bottom: 8px; }
-        .admin-dialog-msg { font-size: 13px; color: #DCE4F0; line-height: 1.5; margin-bottom: 14px; }
+        .admin-dialog-msg { font-size: 13px; color: #DCE8F7; line-height: 1.55; margin-bottom: 14px; }
         .admin-dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 720px) {
+            body { padding: 10px; }
+            .header { top: 6px; padding: 11px 14px; }
+            .header h2 { font-size: 15.5px; }
+            .stats-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+            .stat-card { padding: 11px 6px 10px; border-radius: 12px; }
+            .stat-label { font-size: 9px; letter-spacing: 0.4px; }
+            .stat-value { font-size: 16.5px; }
+            .section-card { padding: 13px; border-radius: 14px; }
+            .tab-btn { padding: 9px 13px; font-size: 12.5px; }
+            th, td { padding: 8px; font-size: 12px; }
+            .main-btn { padding: 9px 13px; }
+        }
+        @media (max-width: 420px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .stat-value { font-size: 17px; }
+        }
+
+        /* ============ SECTOR LAYOUT + PENCIL EDIT (new design) ============ */
+        /* Sector menu: one big button per sector */
+        .admin-tabs {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px; overflow: visible; padding: 0; margin-bottom: 16px;
+            background: transparent; border: none; backdrop-filter: none;
+        }
+        .tab-btn {
+            flex: none; padding: 16px 12px; border-radius: 16px; text-align: center;
+            font-size: 13.5px; line-height: 1.35; white-space: normal;
+            background: linear-gradient(160deg, rgba(22, 46, 82, 0.9), rgba(9, 20, 40, 0.95));
+            border: 1px solid var(--border);
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .tab-btn:hover { transform: translateY(-2px); border-color: var(--border-strong); background: linear-gradient(160deg, rgba(28, 56, 98, 0.95), rgba(10, 24, 48, 0.95)); }
+        .tab-btn.active {
+            background: linear-gradient(130deg, #38E1FF, #0090FF);
+            color: #02131F; border-color: rgba(56, 225, 255, 0.65);
+            box-shadow: 0 10px 26px rgba(0, 160, 255, 0.40);
+        }
+        @media (max-width: 560px) {
+            .admin-tabs { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+            .tab-btn { padding: 13px 8px; font-size: 12.5px; border-radius: 14px; }
+        }
+
+        /* Pencil edit button on each section */
+        .section-title { position: relative; }
+        .edit-pencil-btn {
+            margin-left: auto; flex: 0 0 auto;
+            width: 38px; height: 38px; border-radius: 12px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 17px; line-height: 1;
+            background: linear-gradient(130deg, #FFDE7A, var(--gold-light) 55%, var(--gold-dark));
+            color: #1A1200; border: 1px solid rgba(255, 222, 122, 0.7);
+            box-shadow: 0 6px 16px rgba(245, 196, 67, 0.35);
+            transition: transform .15s ease, filter .15s ease;
+        }
+        .edit-pencil-btn:hover { transform: translateY(-1px) scale(1.05); filter: brightness(1.06); }
+        .edit-summary {
+            font-size: 12.5px; color: var(--text-muted); line-height: 1.55;
+            padding: 10px 12px; border-radius: 11px; margin-top: 4px;
+            background: rgba(6, 18, 36, 0.7); border: 1px dashed rgba(125, 211, 252, 0.25);
+            word-break: break-all;
+        }
+        .edit-summary strong { color: var(--cyan-glow); }
+
+        /* Edit sheet: hidden until pencil is tapped */
+        .edit-body { display: none; }
+        .edit-body.open {
+            display: block; position: fixed; inset: 0; z-index: 11000;
+            padding: 18px; overflow-y: auto;
+            background: rgba(2, 6, 14, 0.84); backdrop-filter: blur(6px);
+        }
+        .edit-sheet-card {
+            max-width: 520px; margin: 6vh auto; padding: 22px; border-radius: 20px;
+            background: linear-gradient(165deg, #132C52, #081630);
+            border: 1px solid rgba(245, 196, 67, 0.42);
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.62);
+            animation: tabFade .22s ease;
+        }
+        .edit-sheet-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            margin-bottom: 16px; padding-bottom: 12px;
+            border-bottom: 1px solid rgba(125, 211, 252, 0.16);
+            font-size: 15.5px; font-weight: 800; color: var(--gold-light);
+        }
+        .edit-close-btn {
+            width: 34px; height: 34px; border-radius: 10px; cursor: pointer; flex: 0 0 auto;
+            background: rgba(255, 90, 82, 0.16); color: #FF8A80;
+            border: 1px solid rgba(255, 90, 82, 0.45); font-size: 15px; font-weight: 800;
+        }
+        .edit-close-btn:hover { background: rgba(255, 90, 82, 0.30); }
+
+        /* ============ SEPARATE PAGE PER SECTOR ============ */
+        .sector-back-bar {
+            display: none; align-items: center; gap: 12px;
+            padding: 12px 16px; margin-bottom: 14px; border-radius: 16px;
+            background: linear-gradient(120deg, rgba(16, 38, 70, 0.95), rgba(8, 20, 40, 0.95));
+            border: 1px solid var(--border-strong);
+            box-shadow: var(--shadow);
+            position: sticky; top: 10px; z-index: 55;
+        }
+        body.sector-open .sector-back-bar { display: flex; }
+        body.sector-open #adminStatsGrid,
+        body.sector-open #adminTabsBar { display: none !important; }
+        .sector-back-btn {
+            padding: 9px 16px; border-radius: 11px; cursor: pointer; flex: 0 0 auto;
+            background: linear-gradient(130deg, #38E1FF, #0090FF); color: #02131F;
+            border: none; font-size: 13px; font-weight: 800;
+            box-shadow: 0 6px 16px rgba(0, 160, 255, 0.35);
+        }
+        .sector-page-title { font-size: 16px; font-weight: 800; color: #FFF; }
+        .sector-menu-title {
+            font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+            color: var(--text-muted); margin: 4px 2px 10px;
+        }
+        body.sector-open .sector-menu-title { display: none; }
+
+        /* Edit opens as its own full page */
+        .edit-body.open { padding: 0; background: linear-gradient(180deg, #071224, #04080F); }
+        .edit-sheet-card {
+            max-width: 760px; min-height: 100%; margin: 0 auto;
+            border-radius: 0; border-top: none; border-bottom: none;
+            padding: 20px 20px 40px;
+        }
+        .edit-sheet-head { position: sticky; top: 0; padding-top: 6px; background: linear-gradient(180deg, #12294C, rgba(18, 41, 76, 0.92)); z-index: 2; }
+        .edit-close-btn {
+            width: auto; height: auto; padding: 9px 16px; border-radius: 11px;
+            background: linear-gradient(130deg, #38E1FF, #0090FF); color: #02131F;
+            border: none; font-size: 13px;
+        }
+        .edit-close-btn:hover { background: linear-gradient(130deg, #38E1FF, #0090FF); filter: brightness(1.08); }
+
+        /* ============ NO SIDE-SCROLL: tables become cards on mobile ============ */
+        .info-highlight-box, .target-row-card { overflow-wrap: anywhere; word-break: break-word; }
+        @media (max-width: 760px) {
+            .table-responsive { overflow-x: visible; border: none; background: transparent; }
+            .table-responsive table, .table-responsive tbody,
+            .table-responsive tr, .table-responsive td { display: block; width: 100%; }
+            .table-responsive thead { display: none; }
+            .table-responsive tr {
+                margin-bottom: 11px; padding: 8px 13px; border-radius: 14px;
+                background: linear-gradient(160deg, rgba(20, 42, 74, 0.92), rgba(9, 20, 40, 0.95));
+                border: 1px solid var(--border);
+                box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+            }
+            .table-responsive td {
+                display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+                padding: 8px 0; border-bottom: 1px solid rgba(125, 211, 252, 0.09);
+                white-space: normal; word-break: break-word; text-align: right;
+            }
+            .table-responsive td:last-child { border-bottom: none; }
+            .table-responsive td::before {
+                content: attr(data-label); flex: 0 0 38%;
+                text-align: left; font-size: 10.5px; font-weight: 800;
+                letter-spacing: 0.5px; text-transform: uppercase; color: var(--cyan-glow);
+                padding-top: 2px;
+            }
+            .table-responsive td[colspan] { display: block; text-align: center; }
+            .table-responsive td[colspan]::before { content: none; }
+            .action-btns { justify-content: flex-end; }
+        }
+
+        /* Card rows: label on top, value below at full width (no squeezing) */
+        @media (max-width: 760px) {
+            .table-responsive td {
+                display: block; text-align: left; padding: 9px 0;
+                overflow-wrap: anywhere;
+            }
+            .table-responsive td::before {
+                display: block; margin-bottom: 5px; padding-top: 0;
+            }
+            .table-responsive td strong { font-size: 14.5px; }
+            .action-btns { justify-content: flex-start; }
+        }
+
+        /* ============ PROFESSIONAL LOGIN PAGE ============ */
+        #loginOverlay {
+            overflow: hidden;
+            background:
+                radial-gradient(760px 460px at 85% -10%, rgba(0, 160, 255, 0.30), transparent 60%),
+                radial-gradient(620px 420px at -10% 105%, rgba(245, 196, 67, 0.16), transparent 60%),
+                radial-gradient(520px 380px at 50% 115%, rgba(56, 225, 255, 0.14), transparent 60%),
+                linear-gradient(180deg, #081831 0%, #050B16 55%, #03070F 100%);
+        }
+        #loginOverlay::before {
+            content: ""; position: absolute; inset: 0; pointer-events: none;
+            background-image:
+                linear-gradient(rgba(125, 211, 252, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(125, 211, 252, 0.05) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 30%, transparent 75%);
+            -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 45%, #000 30%, transparent 75%);
+        }
+        .login-box {
+            position: relative; max-width: 400px;
+            padding: 38px 30px 30px; border-radius: 26px;
+            background: linear-gradient(170deg, rgba(24, 50, 92, 0.88), rgba(8, 19, 38, 0.94));
+            border: 1px solid rgba(125, 211, 252, 0.30);
+            box-shadow: 0 32px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+            backdrop-filter: blur(18px);
+            animation: loginIn .45s ease;
+        }
+        .login-box::before {
+            content: ""; position: absolute; top: 0; left: 24px; right: 24px; height: 3px;
+            border-radius: 0 0 6px 6px;
+            background: linear-gradient(90deg, transparent, var(--cyan-glow), var(--gold-light), transparent);
+        }
+        @keyframes loginIn { from { opacity: 0; transform: translateY(16px) scale(.98); } to { opacity: 1; transform: none; } }
+        .login-coin {
+            position: relative; width: 104px; height: 104px; margin: 2px auto 16px;
+            border-radius: 50%;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+            background: radial-gradient(circle at 35% 30%, #1D4176, #081A36 68%);
+            border: 2px solid rgba(56, 225, 255, 0.75);
+            box-shadow: 0 0 0 6px rgba(56, 225, 255, 0.08), 0 0 34px rgba(0, 180, 255, 0.45), inset 0 0 24px rgba(0, 160, 255, 0.25);
+        }
+        .login-coin::after {
+            content: ""; position: absolute; inset: -11px; border-radius: 50%;
+            border: 1.5px dashed rgba(56, 225, 255, 0.45);
+            animation: coinSpin 22s linear infinite;
+        }
+        @keyframes coinSpin { to { transform: rotate(360deg); } }
+        .login-coin .coin-crown { font-size: 21px; line-height: 1.1; }
+        .login-coin .coin-mtr {
+            font-size: 27px; font-weight: 900; letter-spacing: 1px; line-height: 1.05;
+            background: linear-gradient(90deg, #FFF, #7DEBFF);
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .login-coin .coin-master { font-size: 9px; font-weight: 800; letter-spacing: 4px; color: #9FD8F5; }
+        .login-brand { font-size: 13px; font-weight: 800; letter-spacing: 3px; color: var(--cyan-glow); text-transform: uppercase; }
+        .login-box h2 { font-size: 24px; font-weight: 900; color: #FFF !important; margin: 6px 0 6px !important; letter-spacing: -0.2px; }
+        .login-box p { font-size: 12.5px !important; line-height: 1.55; margin-bottom: 20px !important; }
+        .login-pass-wrap { position: relative; margin-bottom: 14px; }
+        .login-pass-wrap .form-control {
+            margin-bottom: 0; padding: 15px 46px 15px 44px; border-radius: 14px;
+            font-size: 15px; text-align: left; letter-spacing: 2px;
+            background: rgba(3, 10, 22, 0.92);
+        }
+        .login-pass-icon {
+            position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+            font-size: 16px; pointer-events: none; opacity: 0.9;
+        }
+        .login-eye-btn {
+            position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+            width: 36px; height: 36px; border-radius: 10px; cursor: pointer;
+            background: rgba(125, 211, 252, 0.10); border: 1px solid rgba(125, 211, 252, 0.25);
+            font-size: 15px; line-height: 1;
+        }
+        .login-box .main-btn {
+            width: 100%; padding: 15px !important; border-radius: 14px;
+            font-size: 14px; letter-spacing: 1.2px;
+        }
+        .login-secure-row {
+            display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 18px;
+        }
+        .login-secure-chip {
+            padding: 6px 12px; border-radius: 99px; font-size: 10.5px; font-weight: 800;
+            letter-spacing: 0.5px; color: #A9C6E8;
+            background: rgba(125, 211, 252, 0.08); border: 1px solid rgba(125, 211, 252, 0.22);
+        }
+        .login-foot { margin-top: 16px; font-size: 11px; color: #5E7191; }
+
+        /* Header (title + Live Sync + LOGOUT) only on the home display */
+        body.sector-open .admin-header { display: none; }
+
+        /* ============ COMPACT BUTTONS ============ */
+        .filter-row {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 7px; margin-bottom: 12px;
+        }
+        .filter-btn {
+            padding: 9px 4px; font-size: 11.5px; border-radius: 11px;
+            white-space: normal; line-height: 1.25; text-align: center;
+        }
+        .btn-sm { padding: 7px 12px; font-size: 11px; border-radius: 9px; }
+        .badge { padding: 5px 11px; font-size: 11px; }
+        .copy-btn { padding: 4px 10px; font-size: 10.5px; }
+        .back-btn { padding: 9px 18px; font-size: 13px; border-radius: 11px; }
+        .sector-back-bar { padding: 11px 14px; margin-bottom: 13px; }
+        .sector-back-title { font-size: 16px; }
+        .pencil-btn { width: 40px; height: 40px; font-size: 16px; border-radius: 12px; }
+        .main-btn { padding: 12px 18px; font-size: 13px; }
+        .section-card { padding: 16px; margin-bottom: 14px; }
+        .section-title { font-size: 15.5px; padding-bottom: 11px; margin-bottom: 13px; }
+        @media (max-width: 760px) {
+            .table-responsive tr { padding: 6px 13px; margin-bottom: 9px; }
+            .table-responsive td { padding: 7px 0; font-size: 13.5px; }
+            .table-responsive td::before { margin-bottom: 3px; font-size: 10px; }
+            .action-btns { gap: 6px; }
+        }
+
+        /* Header bar: dashboard (home) only — never inside a sector */
+        body.sector-open #adminDashboard .header { display: none !important; }
+        #adminDashboard .header { padding: 14px 18px; margin-bottom: 14px; }
+        #adminDashboard .header h2 { font-size: 19px; }
+        #adminDashboard .header .main-btn { padding: 8px 16px !important; font-size: 12px; }
     </style>
 </head>
 <body>
@@ -216,10 +622,9 @@
     <div id="adminDashboard" style="display: none;">
         <div class="header">
             <h2 id="dashboardHeaderTitle">👑 MTR Master Admin Panel</h2>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 10px;">
                 <span style="font-size: 12px; color: var(--success);">● Live Sync</span>
-                <button type="button" class="main-btn btn-primary" id="adminWalletBtn" onclick="toggleAdminWallet()">💎 Connect Payout Wallet</button>
-                <button type="button" class="main-btn btn-danger" style="padding: 6px 10px;" onclick="logoutAdmin()">Logout</button>
+                <button class="main-btn btn-danger" style="padding: 6px 10px;" onclick="logoutAdmin()">Logout</button>
             </div>
         </div>
 
@@ -337,17 +742,6 @@
                 <div class="section-title">
                     <span>📤 Withdrawal Requests Queue & Payment Search</span>
                     <span id="withdrawSearchMatchBadge" style="font-size:12px; color:var(--cyan-glow);">All requests</span>
-                </div>
-
-                <div class="info-highlight-box" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                    <div>
-                        <strong style="color:var(--gold-light);">Payout Wallet Status:</strong>
-                        <span id="adminPayoutWalletStatus" style="color:var(--warning); margin-left:6px;">Not connected (Approve will mark status only unless wallet is connected)</span>
-                    </div>
-                    <label style="font-size:12px; color:var(--cyan-glow); display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
-                        <input type="checkbox" id="sendOnChainOnApprove" checked>
-                        <span>Send TON/MTR transaction on Approve when wallet connected</span>
-                    </label>
                 </div>
 
                 <input type="text" id="withdrawSearchInput" class="form-control" placeholder="Search user payment status by User ID (UID_...), Username (@...), Name, Wallet, or Referrer..." onkeyup="renderWithdrawalsTable()">
@@ -623,6 +1017,7 @@
         </div>
     </div>
 
+    <!-- Custom Admin Toast & Dialog (Replaces native alert / confirm / prompt) -->
     <div class="admin-toast" id="adminToast">Action completed</div>
     <div class="admin-dialog-backdrop" id="adminDialogBackdrop">
         <div class="admin-dialog-card">
@@ -738,88 +1133,6 @@
 
         let TRANSACTION_PIN = localStorage.getItem('mtr_tx_pin') || "1234";
 
-        /* ================= ADMIN TON CONNECT ================= */
-        let adminTonConnectUI = null;
-        let adminConnectedWalletAddr = "";
-
-        function rawToFriendlyAddress(rawAddress, bounceable = false) {
-            if (!rawAddress) return "";
-            const match = rawAddress.match(/^(-?\d+):([0-9a-fA-F]{64})$/);
-            if (!match) return rawAddress;
-            const workchain = Number(match[1]);
-            const hashBytes = match[2].match(/.{2}/g).map(byte => parseInt(byte, 16));
-            const addressBytes = [bounceable ? 0x11 : 0x51, workchain & 0xff, ...hashBytes];
-            let crc = 0x0000;
-            for (const byte of addressBytes) {
-                crc ^= byte << 8;
-                for (let i = 0; i < 8; i++) {
-                    crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
-                    crc &= 0xffff;
-                }
-            }
-            addressBytes.push((crc >> 8) & 0xff, crc & 0xff);
-            return btoa(String.fromCharCode(...addressBytes))
-                .replace(/\+/g, "-")
-                .replace(/\//g, "_")
-                .replace(/=/g, "");
-        }
-
-        function updateAdminWalletBadge() {
-            const btn = document.getElementById("adminWalletBtn");
-            const statusEl = document.getElementById("adminPayoutWalletStatus");
-            if (adminConnectedWalletAddr) {
-                const shortAddr = adminConnectedWalletAddr.slice(0, 6) + "..." + adminConnectedWalletAddr.slice(-4);
-                if (btn) btn.textContent = "💎 " + shortAddr;
-                if (statusEl) {
-                    statusEl.textContent = "Connected (" + shortAddr + ")";
-                    statusEl.style.color = "var(--success)";
-                }
-            } else {
-                if (btn) btn.textContent = "💎 Connect Payout Wallet";
-                if (statusEl) {
-                    statusEl.textContent = "Not connected (Approve will mark status only unless wallet is connected)";
-                    statusEl.style.color = "var(--warning)";
-                }
-            }
-        }
-
-        try {
-            if (window.TON_CONNECT_UI?.TonConnectUI) {
-                adminTonConnectUI = new TON_CONNECT_UI.TonConnectUI({
-                    manifestUrl: "https://mtrdex-app.vercel.app/tonconnect-manifest.json"
-                });
-                adminTonConnectUI.onStatusChange(wallet => {
-                    if (wallet?.account?.address) {
-                        adminConnectedWalletAddr = rawToFriendlyAddress(wallet.account.address, false);
-                    } else {
-                        adminConnectedWalletAddr = "";
-                    }
-                    updateAdminWalletBadge();
-                });
-            }
-        } catch (e) {
-            console.warn("Admin TonConnect init error:", e);
-        }
-
-        async function toggleAdminWallet() {
-            if (!adminTonConnectUI) {
-                adminAlert("TON Connect is not available.", "Error");
-                return;
-            }
-            try {
-                if (adminConnectedWalletAddr) {
-                    await adminTonConnectUI.disconnect();
-                    adminConnectedWalletAddr = "";
-                    updateAdminWalletBadge();
-                    showAdminToast("Payout wallet disconnected");
-                } else {
-                    await adminTonConnectUI.openModal();
-                }
-            } catch (e) {
-                adminAlert("Wallet action failed: " + e, "Wallet Error");
-            }
-        }
-
         function escapeAttr(str) {
             return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
         }
@@ -894,10 +1207,6 @@
             const data = docSnap.exists ? docSnap.data() : {};
             const hasAdminPass = typeof data.adminPassword === "string" && data.adminPassword.length > 0;
             const hasWithdrawPass = typeof data.withdrawPassword === "string" && data.withdrawPassword.length > 0;
-            if (typeof data.txPin === "string" && data.txPin.length >= 4) {
-                TRANSACTION_PIN = data.txPin;
-                localStorage.setItem("mtr_tx_pin", data.txPin);
-            }
 
             return {
                 exists: docSnap.exists,
@@ -1273,8 +1582,8 @@
             let actionButtonsHtml = "";
             if (!w.status || status === 'pending') {
                 actionButtonsHtml = `
-                    <button class="main-btn btn-success" style="padding:4px 8px;" onclick="verifyTxPinAction(() => handleWithdrawAction('${escapeAttr(w.id)}', '${escapeAttr(w.userId)}', ${Number(w.amount || 0)}, 'approved', '${escapeAttr(w.walletAddress || '')}'))">Approve</button>
-                    <button class="main-btn btn-danger" style="padding:4px 8px;" onclick="verifyTxPinAction(() => handleWithdrawAction('${escapeAttr(w.id)}', '${escapeAttr(w.userId)}', ${Number(w.amount || 0)}, 'rejected', '${escapeAttr(w.walletAddress || '')}'))">Reject</button>
+                    <button class="main-btn btn-success" style="padding:4px 8px;" onclick="verifyTxPinAction(() => handleWithdrawAction('${escapeAttr(w.id)}', '${escapeAttr(w.userId)}', ${Number(w.amount || 0)}, 'approved'))">Approve</button>
+                    <button class="main-btn btn-danger" style="padding:4px 8px;" onclick="verifyTxPinAction(() => handleWithdrawAction('${escapeAttr(w.id)}', '${escapeAttr(w.userId)}', ${Number(w.amount || 0)}, 'rejected'))">Reject</button>
                 `;
             } else if (status === 'rejected') {
                 actionButtonsHtml = `
@@ -1444,7 +1753,6 @@
 
         function initAdminListeners() {
             renderOneTimeCodeUI();
-            updateAdminWalletBadge();
 
             db.collection("users").onSnapshot((snapshot) => {
                 allUsersData = [];
@@ -1780,45 +2088,22 @@
             document.getElementById('refModal').style.display = "none";
         }
 
-        async function handleWithdrawAction(docId, uid, amount, action, userWalletAddr = "") {
-            try {
-                let txBoc = "";
-                const sendOnChain = document.getElementById("sendOnChainOnApprove")?.checked === true;
-
-                if (action === "approved" && sendOnChain && adminTonConnectUI && adminConnectedWalletAddr) {
-                    if (!userWalletAddr) {
-                        adminAlert("User wallet address is missing for on-chain payout.", "Missing Wallet");
-                        return;
-                    }
-                    const txResult = await adminTonConnectUI.sendTransaction({
-                        validUntil: Math.floor(Date.now() / 1000) + 600,
-                        messages: [{
-                            address: userWalletAddr,
-                            amount: "20000000"
-                        }]
-                    });
-                    txBoc = txResult?.boc || "";
-                }
-
-                await db.collection("withdrawals").doc(docId).update({
-                    status: action,
-                    txBoc: txBoc,
-                    processedByWallet: adminConnectedWalletAddr || "",
-                    processedAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-
+        function handleWithdrawAction(docId, uid, amount, action) {
+            db.collection("withdrawals").doc(docId).update({
+                status: action,
+                processedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
                 if (action === 'rejected' && uid) {
-                    const userSnap = await db.collection("users").doc(uid).get();
-                    if (userSnap.exists) {
-                        let currentBal = Number(userSnap.data().balance || 0);
-                        await db.collection("users").doc(uid).update({ balance: currentBal + amount });
-                    }
+                    return db.collection("users").doc(uid).get().then((doc) => {
+                        if (doc.exists) {
+                            let currentBal = Number(doc.data().balance || 0);
+                            return db.collection("users").doc(uid).update({ balance: currentBal + amount });
+                        }
+                    });
                 }
-
+            }).then(() => {
                 showAdminToast(action === 'approved' ? "Withdrawal approved" : "Withdrawal rejected & refunded");
-            } catch (err) {
-                adminAlert("Error processing withdrawal: " + err, "Error");
-            }
+            }).catch(err => adminAlert("Error: " + err, "Error"));
         }
 
         function addNewTask() {
@@ -1976,18 +2261,10 @@
                 adminAlert("Transaction PIN must be at least 4 characters.", "Weak PIN");
                 return;
             }
-            verifyTxPinAction(async () => {
-                TRANSACTION_PIN = newPin;
-                localStorage.setItem('mtr_tx_pin', newPin);
-                try {
-                    await db.collection("settings").doc("adminAuth").set({
-                        txPin: newPin,
-                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true });
-                } catch (e) {}
-                document.getElementById('newTxPin').value = "";
-                showAdminToast("Transaction PIN updated");
-            });
+            TRANSACTION_PIN = newPin;
+            localStorage.setItem('mtr_tx_pin', newPin);
+            document.getElementById('newTxPin').value = "";
+            showAdminToast("Transaction PIN updated");
         }
 
         function switchAdminTab(tabId, el) {
@@ -2000,5 +2277,250 @@
             document.getElementById('tab-' + tabId).classList.add('active');
         }
     </script>
+<script>
+/* ===== Pencil-edit layer: edit forms stay hidden until the pencil is tapped.
+   Only moves existing elements; all ids, values and handlers are preserved. ===== */
+(function () {
+    var EDIT_SECTIONS = [
+        { input: "depositTonInput", keep: ["#activeTonDepositSummary"] },
+        { input: "refTargetInput", keep: [] },
+        { input: "refCommissionInput", keep: ["#adminRefTargetsList"] },
+        { input: "ownerRefCodeInput", keep: ["#oneTimeCodeClaimBox", "#ownerReferredUsersBody"] },
+        { input: "taskTitle", keep: [] },
+        { input: "maxSupplyLimitInput", keep: ["#maxSupplyStatusDesc"] },
+        { input: "miningRateInput", keep: [] },
+        { input: "maintenanceNoticeInput", keep: ["#maintenanceStatusDesc"], keepButtons: ["#toggleMaintenanceBtn"] },
+        { input: "minWithdrawInput", keep: ["#withdrawStatusDesc", "#toggleWithdrawBtn"] },
+        { input: "newAdminPass", keep: [] }
+    ];
+
+
+    /* ===== Phone back button: step back inside the panel, never exit the bot =====
+       Every sector page and edit page pushes a history entry, so the phone's
+       back button/gesture closes that page first (edit -> sector -> dashboard)
+       instead of leaving the app. Only on the dashboard does back exit. */
+    var navStack = []; /* entries: {type:"sector"} | {type:"edit", el} */
+    function navPush(entry) {
+        navStack.push(entry);
+        try { history.pushState({ mtrNav: navStack.length }, ""); } catch (e) {}
+    }
+    function navCloseTop() {
+        var top = navStack.pop();
+        if (!top) return;
+        if (top.type === "edit") top.el.classList.remove("open");
+        else if (top.type === "sector" && window.__mtrGoHome) window.__mtrGoHome();
+    }
+    function navRequestBack(type, el) {
+        var top = navStack[navStack.length - 1];
+        if (top && top.type === type && (!el || top.el === el)) {
+            try { history.back(); return; } catch (e) {}
+        }
+        /* No matching history entry (e.g. state was reset): close directly. */
+        if (type === "edit" && el) el.classList.remove("open");
+        else if (type === "sector" && window.__mtrGoHome) window.__mtrGoHome();
+        navStack = navStack.filter(function (e) { return !(e.type === type && (!el || e.el === el)); });
+    }
+    window.addEventListener("popstate", function () {
+        if (navStack.length) navCloseTop();
+    });
+
+    function isKept(el, keepSelectors) {
+        return keepSelectors.some(function (sel) {
+            return el.matches(sel) || el.querySelector(sel);
+        });
+    }
+
+    function buildEditSection(cfg) {
+        var anchor = document.getElementById(cfg.input);
+        if (!anchor) return;
+        var card = anchor.closest(".section-card");
+        if (!card || card.dataset.editReady) return;
+        card.dataset.editReady = "1";
+
+        var title = card.querySelector(".section-title");
+        var titleText = title ? title.textContent.trim() : "Edit";
+
+        var editBody = document.createElement("div");
+        editBody.className = "edit-body";
+        var sheet = document.createElement("div");
+        sheet.className = "edit-sheet-card";
+        var head = document.createElement("div");
+        head.className = "edit-sheet-head";
+        var headLabel = document.createElement("span");
+        headLabel.textContent = "✏️ " + titleText;
+        var closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "edit-close-btn";
+        closeBtn.textContent = "← Back";
+        closeBtn.onclick = function () { navRequestBack("edit", editBody); };
+        head.append(headLabel, closeBtn);
+        sheet.appendChild(head);
+        editBody.appendChild(sheet);
+        editBody.addEventListener("click", function (e) {
+            if (e.target === editBody) { navRequestBack("edit", editBody); }
+        });
+
+        var keepSelectors = cfg.keep || [];
+        Array.from(card.children).forEach(function (child) {
+            if (child === title) return;
+            if (isKept(child, keepSelectors)) return;
+            if (child.tagName === "P" && !child.querySelector("input, button")) return;
+            sheet.appendChild(child);
+        });
+
+        (cfg.keepButtons || []).forEach(function (sel) {
+            var btn = sheet.querySelector(sel);
+            if (btn) card.appendChild(btn);
+        });
+
+        /* Edit page lives on <body> so it truly covers the full screen
+           (a backdrop-filter card would trap position:fixed inside it). */
+        document.body.appendChild(editBody);
+
+        if (title) {
+            var pencil = document.createElement("button");
+            pencil.type = "button";
+            pencil.className = "edit-pencil-btn";
+            pencil.title = "Edit";
+            pencil.setAttribute("aria-label", "Edit " + titleText);
+            pencil.textContent = "✏️";
+            pencil.onclick = function () { editBody.classList.add("open"); navPush({ type: "edit", el: editBody }); };
+            title.appendChild(pencil);
+        }
+    }
+
+    /* ===== Separate page per sector: home menu -> sector page -> back ===== */
+    function initSectorPages() {
+        var role = "";
+        try { role = sessionStorage.getItem("mtr_admin_role") || ""; } catch (e) {}
+        if (role === "withdraw_only") return; /* original flow shows withdrawals only */
+
+        var tabsBar = document.getElementById("adminTabsBar");
+        var stats = document.getElementById("adminStatsGrid");
+        if (!tabsBar) return;
+
+        var menuTitle = document.createElement("div");
+        menuTitle.className = "sector-menu-title";
+        menuTitle.textContent = "📂 Select a Sector";
+        tabsBar.parentNode.insertBefore(menuTitle, tabsBar);
+
+        var backBar = document.createElement("div");
+        backBar.className = "sector-back-bar";
+        var backBtn = document.createElement("button");
+        backBtn.type = "button";
+        backBtn.className = "sector-back-btn";
+        backBtn.textContent = "← Back";
+        var pageTitle = document.createElement("div");
+        pageTitle.className = "sector-page-title";
+        backBar.append(backBtn, pageTitle);
+        tabsBar.parentNode.insertBefore(backBar, tabsBar.nextSibling);
+
+        function goHome() {
+            document.body.classList.remove("sector-open");
+            document.querySelectorAll(".tab-content").forEach(function (c) { c.classList.remove("active"); });
+            document.querySelectorAll(".tab-btn").forEach(function (b) { b.classList.remove("active"); });
+            window.scrollTo({ top: 0 });
+        }
+        window.__mtrGoHome = goHome;
+        backBtn.onclick = function () { navRequestBack("sector"); };
+
+        tabsBar.querySelectorAll(".tab-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                pageTitle.textContent = btn.textContent.trim();
+                if (!document.body.classList.contains("sector-open")) navPush({ type: "sector" });
+                document.body.classList.add("sector-open");
+                window.scrollTo({ top: 0 });
+            });
+        });
+
+        goHome();
+
+        setInterval(function () {
+            var r = "";
+            try { r = sessionStorage.getItem("mtr_admin_role") || ""; } catch (e) {}
+            if (r === "withdraw_only") {
+                menuTitle.style.display = "none";
+                backBar.style.display = "none";
+                document.body.classList.remove("sector-open");
+            }
+        }, 1000);
+    }
+
+    function labelTableCells() {
+        document.querySelectorAll("table").forEach(function (table) {
+            var heads = Array.from(table.querySelectorAll("thead th")).map(function (th) { return th.textContent.trim(); });
+            if (!heads.length) return;
+            table.querySelectorAll("tbody tr").forEach(function (tr) {
+                Array.from(tr.children).forEach(function (td, i) {
+                    if (heads[i] && !td.dataset.label) td.dataset.label = heads[i];
+                });
+            });
+        });
+    }
+
+
+    /* ===== Professional login page decorations (original login logic untouched) ===== */
+    function initLoginPage() {
+        var box = document.querySelector(".login-box");
+        var input = document.getElementById("adminPassInput");
+        if (!box || !input || box.dataset.loginReady) return;
+        box.dataset.loginReady = "1";
+
+        var coin = document.createElement("div");
+        coin.className = "login-coin";
+        coin.innerHTML = '<div class="coin-crown">👑</div><div class="coin-mtr">MTR</div><div class="coin-master">MASTER</div>';
+        var brand = document.createElement("div");
+        brand.className = "login-brand";
+        brand.textContent = "MTR Master Mining";
+        box.insertBefore(brand, box.firstChild);
+        box.insertBefore(coin, box.firstChild);
+
+        var wrap = document.createElement("div");
+        wrap.className = "login-pass-wrap";
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        var lock = document.createElement("span");
+        lock.className = "login-pass-icon";
+        lock.textContent = "🔒";
+        var eye = document.createElement("button");
+        eye.type = "button";
+        eye.className = "login-eye-btn";
+        eye.textContent = "👁️";
+        eye.title = "Show / hide password";
+        eye.onclick = function () {
+            input.type = input.type === "password" ? "text" : "password";
+            eye.textContent = input.type === "password" ? "👁️" : "🙈";
+            input.focus();
+        };
+        wrap.append(lock, eye);
+
+        input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" && typeof checkAdminLogin === "function") checkAdminLogin();
+        });
+
+        var chips = document.createElement("div");
+        chips.className = "login-secure-row";
+        chips.innerHTML = '<span class="login-secure-chip">🛡️ SECURE ACCESS</span>' +
+            '<span class="login-secure-chip">● LIVE SYNC</span>' +
+            '<span class="login-secure-chip">👑 ADMIN ONLY</span>';
+        var foot = document.createElement("div");
+        foot.className = "login-foot";
+        foot.textContent = "Authorized access only. Do not share your password with anyone.";
+        box.append(chips, foot);
+    }
+
+    function init() { initLoginPage();
+        EDIT_SECTIONS.forEach(buildEditSection);
+        initSectorPages();
+        labelTableCells();
+        new MutationObserver(labelTableCells).observe(document.body, { childList: true, subtree: true });
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+    } else {
+        init();
+    }
+})();
+</script>
 </body>
-                        </html>
+</html>
