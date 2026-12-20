@@ -3,433 +3,1041 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<meta name="theme-color" content="#080D18">
+<meta name="theme-color" content="#050A13">
+<meta name="description" content="MTR Master Mining — mine MTR, send and receive with your MTR wallet, complete tasks and climb the Top 50 leaderboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
 <title>MTR Master Mining</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
 <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
 <style>
+/* ============================================================
+   MTR MASTER MINING — AURORA DESIGN (v2, full redesign)
+   Deep Violet × Emerald Mint × Aurora Pink
+   Rounded, playful-premium, mobile-first.
+   All original IDs / classes / JS hooks preserved.
+   ============================================================ */
 :root{
-  --bg:#080D18;
-  --card:#111B2C;
-  --card2:#162238;
-  --gold:#F5C542;
-  --gold2:#FFE28A;
-  --blue:#1677FF;
-  --blue2:#4DA3FF;
-  --text:#FFFFFF;
-  --muted:#8B99AF;
-  --green:#22C58B;
-  --red:#EF4444;
-  --border:rgba(255,255,255,.08);
-  --gold-border:rgba(245,197,66,.28);
-  --blue-border:rgba(22,119,255,.32);
+  --bg:#0A0618;
+  --surface:rgba(255,255,255,.055);
+  --surface-2:rgba(255,255,255,.09);
+  --violet:#7C4DFF;
+  --violet-2:#A884FF;
+  --mint:#2EE6A8;
+  --mint-2:#8FF5D2;
+  --pink:#FF6EC7;
+  --cyan:#38D6F5;
+  --text:#F6F3FF;
+  --muted:#A79FC4;
+  --muted-2:#6F6894;
+  --green:#2EE6A8;
+  --red:#FF6473;
+  --border:rgba(255,255,255,.10);
+  --mint-border:rgba(46,230,168,.38);
+  --violet-border:rgba(150,110,255,.42);
+  --grad-mint:linear-gradient(120deg,#5FF2BC,#17C98D 55%,#0EA873);
+  --grad-violet:linear-gradient(120deg,#9D6BFF,#6A35F0 60%,#4B21C9);
+  --grad-aurora:linear-gradient(125deg,#123B33 0%,#0E5C46 34%,#27407E 68%,#4B21C9 100%);
+  --shadow:0 20px 44px rgba(2,0,16,.5),inset 0 1px 0 rgba(255,255,255,.09);
+  --shadow-mint:0 14px 34px rgba(23,201,141,.36),inset 0 1px 0 rgba(255,255,255,.55);
+  /* aliases for legacy inline styles in the original markup */
+  --gold:var(--mint);
+  --gold2:var(--mint-2);
+  --blue:var(--violet);
+  --blue2:var(--cyan);
+  --card:var(--surface);
+  --card2:var(--surface-2);
+  --gold-border:var(--mint-border);
+  --blue-border:var(--violet-border);
 }
-*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg);scroll-behavior:smooth}
 body{
+  font-family:'Inter','Segoe UI',Roboto,system-ui,-apple-system,sans-serif;
+  color:var(--text);min-height:100vh;padding-bottom:122px;overflow-x:hidden;
   background:
-    radial-gradient(circle at 50% 0%,rgba(22,119,255,.15),transparent 46%),
-    radial-gradient(circle at 85% 18%,rgba(245,197,66,.06),transparent 36%),
-    var(--bg);
-  color:var(--text);
-  min-height:100vh;
-  padding-bottom:92px;
+    radial-gradient(680px 420px at 88% -90px,rgba(255,110,199,.22),transparent 64%),
+    radial-gradient(760px 480px at -12% 8%,rgba(124,77,255,.34),transparent 66%),
+    radial-gradient(640px 520px at 55% 108%,rgba(23,201,141,.16),transparent 66%),
+    linear-gradient(180deg,#0E0824 0%,var(--bg) 46%,#070412 100%);
+  background-attachment:fixed;
+  font-feature-settings:"tnum" 1;
 }
-button{font-family:inherit;cursor:pointer}
+body::before{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(rgba(255,255,255,.13) 1px,transparent 1.4px);
+  background-size:26px 26px;
+  -webkit-mask-image:radial-gradient(ellipse 95% 50% at 50% 0%,#000 20%,transparent 75%);
+          mask-image:radial-gradient(ellipse 95% 50% at 50% 0%,#000 20%,transparent 75%);
+}
+::selection{background:var(--mint);color:#03251A}
+::-webkit-scrollbar{width:0;height:0}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input{font-family:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+h4,.section-heading,.balance-amount,.coin-text,.modal-title,.profile-name,.podium-num,.team-stat strong{
+  font-family:'Sora','Inter',system-ui,sans-serif;
+}
+
+/* ambient aurora blobs */
+.bg-orbs{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.bg-orbs i{position:absolute;border-radius:50%;filter:blur(56px);opacity:.6;animation:orbDrift 15s ease-in-out infinite alternate}
+.bg-orbs i:nth-child(1){width:270px;height:270px;left:-95px;top:4%;background:rgba(124,77,255,.42)}
+.bg-orbs i:nth-child(2){width:210px;height:210px;right:-75px;top:26%;background:rgba(255,110,199,.30);animation-delay:-5s}
+.bg-orbs i:nth-child(3){width:250px;height:250px;left:26%;bottom:-130px;background:rgba(23,201,141,.28);animation-delay:-10s}
+@keyframes orbDrift{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(30px,-36px,0) scale(1.14)}}
+
+/* ---------- floating header card ---------- */
 .header{
-  position:sticky;top:0;z-index:50;
-  display:flex;justify-content:space-between;align-items:center;
-  padding:14px 18px;
-  background:rgba(17,27,44,.94);
-  backdrop-filter:blur(12px);
-  border-bottom:1px solid var(--border);
+  position:sticky;top:12px;z-index:50;
+  width:min(600px,calc(100% - 24px));margin:12px auto 0;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:12px 14px;border-radius:24px;
+  background:linear-gradient(140deg,rgba(52,34,105,.82),rgba(22,14,52,.82));
+  border:1px solid rgba(255,255,255,.13);
+  backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  box-shadow:0 18px 42px rgba(2,0,16,.5),inset 0 1px 0 rgba(255,255,255,.16);
 }
 .user-info{display:flex;align-items:center;gap:12px;min-width:0}
 .avatar{
-  width:44px;height:44px;flex-shrink:0;border-radius:14px;
-  background:linear-gradient(135deg,var(--gold2),var(--gold));
+  width:47px;height:47px;flex-shrink:0;border-radius:50%;
+  background:conic-gradient(from 210deg,#2EE6A8,#38D6F5,#7C4DFF,#FF6EC7,#2EE6A8);
   display:flex;align-items:center;justify-content:center;
-  color:#080D18;font-size:19px;font-weight:800;overflow:hidden;
-  border:1px solid rgba(255,226,138,.35);
+  color:#fff;font-size:19px;font-weight:800;overflow:hidden;
+  border:2px solid rgba(255,255,255,.35);
+  box-shadow:0 10px 24px rgba(124,77,255,.45);
 }
-.avatar img{width:100%;height:100%;object-fit:cover}
-.user-details h4{font-size:14px;font-weight:700;margin-bottom:5px;color:#FFF}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.user-details{min-width:0}
+.user-details h4{font-size:14.5px;font-weight:700;margin-bottom:4px;color:#fff;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status-badge{
-  display:inline-block;font-size:10px;font-weight:700;padding:4px 9px;border-radius:20px;
-  background:rgba(239,68,68,.14);color:#FF8585;border:1px solid rgba(239,68,68,.25);
+  display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;
+  padding:4px 10px;border-radius:999px;
+  background:rgba(255,100,115,.15);color:#FFA3AC;border:1px solid rgba(255,100,115,.4);
 }
-.status-badge.verified{
-  background:rgba(34,197,139,.14);color:var(--green);border-color:rgba(34,197,139,.28);
-}
+.status-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.status-badge.verified{background:rgba(46,230,168,.15);color:var(--mint-2);border-color:var(--mint-border)}
 .wallet-display{
-  background:rgba(22,119,255,.14);border:1px solid var(--blue-border);
-  color:var(--blue2);padding:10px 13px;border-radius:12px;font-size:12px;font-weight:700;
+  flex-shrink:0;padding:11px 16px;border-radius:999px;font-size:12px;font-weight:800;
+  color:#160B38;background:linear-gradient(180deg,#FFFFFF,#E7E1FF);
+  box-shadow:0 10px 26px rgba(0,0,0,.35),inset 0 1px 0 #fff;
+  transition:transform .15s ease;
 }
-.wallet-display.fail-wallet{
-  background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.55);color:#FF7373;
-}
-.container{display:none;width:100%;max-width:600px;margin:auto;padding:20px 16px 30px;flex-direction:column;gap:16px}
+.wallet-display:active{transform:scale(.95)}
+.wallet-display.fail-wallet{background:rgba(255,100,115,.18);color:#FFA3AC;border:1px solid rgba(255,100,115,.55);box-shadow:none}
+
+/* ---------- layout ---------- */
+.container{display:none;width:100%;max-width:624px;margin:0 auto;padding:20px 14px 34px;flex-direction:column;gap:15px;position:relative;z-index:1}
 .container.active{display:flex}
-.section-heading{width:100%;font-size:17px;font-weight:800;display:flex;align-items:center;gap:9px;margin-bottom:2px;color:#FFF}
-.section-heading span{color:var(--gold)}
-.supply-stop-banner{
-  display:none;width:100%;padding:14px 16px;border-radius:15px;
-  background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.42);
-  color:#FFC2C2;font-size:13px;line-height:1.5;text-align:center;
+.container.active>*{animation:riseIn .55s cubic-bezier(.22,.9,.32,1) both}
+.container.active>*:nth-child(2){animation-delay:.05s}
+.container.active>*:nth-child(3){animation-delay:.10s}
+.container.active>*:nth-child(4){animation-delay:.15s}
+.container.active>*:nth-child(5){animation-delay:.20s}
+.container.active>*:nth-child(6){animation-delay:.25s}
+.container.active>*:nth-child(n+7){animation-delay:.30s}
+@keyframes riseIn{from{opacity:0;transform:translateY(18px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+.section-heading{width:100%;font-size:22px;font-weight:800;letter-spacing:-.5px;display:flex;align-items:center;gap:11px;color:#fff;padding:2px 4px}
+.section-heading span{
+  display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;font-size:18px;border-radius:50%;
+  background:linear-gradient(145deg,rgba(46,230,168,.28),rgba(124,77,255,.22));
+  border:1px solid var(--mint-border);box-shadow:0 8px 20px rgba(23,201,141,.25);
 }
-.supply-stop-banner strong{display:block;color:#FF7373;font-size:14px;margin-bottom:4px}
-.task-lock-banner{
-  display:none;width:100%;padding:13px 15px;border-radius:15px;
-  background:rgba(245,197,66,.1);border:1px solid var(--gold-border);
-  color:#FFE8A3;font-size:12px;line-height:1.5;text-align:center;
+
+/* banners */
+.supply-stop-banner,.task-lock-banner{
+  display:none;width:100%;padding:15px 17px;border-radius:20px;font-size:13px;line-height:1.55;text-align:center;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
 }
+.supply-stop-banner{background:rgba(255,100,115,.13);border:1px solid rgba(255,100,115,.45);color:#FFD3D8}
+.supply-stop-banner strong{display:block;color:#FF97A1;font-size:14px;margin-bottom:4px}
+.task-lock-banner{background:rgba(255,193,92,.12);border:1px solid rgba(255,193,92,.42);color:#FFE3AE;font-size:12.5px}
 .task-lock-banner.active{display:block}
+
+/* ---------- hero balance card (left-aligned, aurora) ---------- */
 .balance-card{
-  width:100%;padding:23px 18px;border-radius:20px;text-align:center;
-  background:var(--card);border:1px solid var(--gold-border);
-  position:relative;overflow:hidden;
+  width:100%;padding:24px 22px;border-radius:30px;text-align:left;position:relative;overflow:hidden;isolation:isolate;
+  background:var(--grad-aurora);
+  border:1px solid rgba(255,255,255,.20);
+  box-shadow:0 26px 54px rgba(20,8,70,.55),inset 0 1px 0 rgba(255,255,255,.28);
 }
-.balance-card:before{
-  content:"";position:absolute;width:190px;height:190px;border-radius:50%;
-  background:rgba(245,197,66,.05);top:-115px;right:-55px;
+.balance-card::before{
+  content:"";position:absolute;width:300px;height:300px;border-radius:50%;right:-110px;top:-160px;z-index:-1;
+  background:radial-gradient(circle,rgba(143,245,210,.42),transparent 68%);
 }
-.balance-label{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
-.balance-amount{font-size:26px;font-weight:800;color:var(--gold);margin:10px 0 7px;letter-spacing:-0.6px;overflow-wrap:anywhere}
-.balance-amount small{font-size:14px;letter-spacing:0;color:var(--gold2)}
-.mining-rate{color:var(--blue2);font-size:13px;font-weight:600}
+.balance-card::after{
+  content:"";position:absolute;width:210px;height:210px;border-radius:50%;left:-80px;bottom:-130px;z-index:-1;
+  border:26px solid rgba(255,255,255,.07);
+}
+.premium-chip{
+  display:inline-flex;align-items:center;gap:7px;margin-bottom:15px;padding:6px 13px;border-radius:999px;
+  font-size:10px;font-weight:800;letter-spacing:2.2px;color:#EFFFF7;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.30);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.premium-chip::before{content:"✦";font-size:10px;color:var(--mint-2)}
+.balance-label{color:rgba(233,255,246,.78);font-size:11px;font-weight:800;letter-spacing:2.4px;text-transform:uppercase}
+.balance-amount{font-size:42px;font-weight:800;letter-spacing:-1.4px;margin:10px 0 12px;line-height:1.05;overflow-wrap:anywhere;color:#fff;text-shadow:0 6px 26px rgba(0,0,0,.35)}
+.balance-amount small{font-size:15px;letter-spacing:1.6px;font-weight:800;color:var(--mint-2)}
+.mining-rate{
+  display:inline-block;color:#EFFFF7;font-size:12.5px;font-weight:700;
+  padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.24);border:1px solid rgba(255,255,255,.20);
+}
+.balance-card .info-grid{margin-top:18px}
+.balance-card .info-box{background:rgba(0,0,0,.24);border-color:rgba(255,255,255,.18);box-shadow:none}
+.balance-card .info-label{color:rgba(233,255,246,.72)}
+.balance-card .info-value{color:#fff}
+.balance-card .main-btn{margin-top:18px}
+.balance-card .target-progress{background:rgba(0,0,0,.24);border-color:rgba(255,255,255,.20);color:#EFFFF7}
 
-.coin-area{display:flex;flex-direction:column;align-items:center;padding:15px 0 5px}
+/* ---------- mining chamber + squircle gem coin ---------- */
+.coin-area{
+  width:100%;display:flex;flex-direction:column;align-items:center;
+  padding:26px 18px 20px;border-radius:34px;position:relative;overflow:hidden;
+  background:
+    radial-gradient(420px 260px at 50% 0%,rgba(124,77,255,.30),transparent 68%),
+    linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.028));
+  border:1px solid var(--violet-border);box-shadow:var(--shadow);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
 .coin-wrapper{
-  width:216px;height:216px;display:flex;align-items:center;justify-content:center;
-  border-radius:50%;background:radial-gradient(circle,rgba(22,119,255,.16),transparent 70%);
-  position:relative;
+  width:234px;height:234px;display:flex;align-items:center;justify-content:center;border-radius:50%;position:relative;
+  background:radial-gradient(circle,rgba(46,230,168,.18) 0%,rgba(124,77,255,.14) 46%,transparent 71%);
 }
-.coin-wrapper:before{
-  content:"";position:absolute;inset:4px;
-  border:2px dashed var(--blue2);
-  border-radius:50%;
-  opacity:.55;
-  animation:orbitSpin 10s linear infinite;
-  animation-play-state:paused;
+.coin-wrapper::before{
+  content:"";position:absolute;inset:2px;border:1.5px dashed rgba(168,132,255,.65);border-radius:50%;
+  animation:orbitSpin 18s linear infinite;animation-play-state:paused;
 }
-.coin-wrapper:after{
-  content:"";position:absolute;inset:15px;
-  border:3px solid var(--gold);
-  border-radius:50%;
-  opacity:.85;
-  animation:pulseRing 2.2s ease-in-out infinite;
-  animation-play-state:paused;
+.coin-wrapper::after{
+  content:"";position:absolute;inset:17px;border:2px solid rgba(46,230,168,.7);border-radius:50%;
+  box-shadow:0 0 36px rgba(46,230,168,.24),inset 0 0 30px rgba(46,230,168,.10);
+  animation:pulseRing 2.4s ease-in-out infinite;animation-play-state:paused;
 }
-.coin-area.mining-active .coin-wrapper:before{
-  opacity:1;
-  border-color:var(--gold2);
-  animation-play-state:running;
-}
-.coin-area.mining-active .coin-wrapper:after{
-  border-color:var(--green);
-  animation-play-state:running;
-}
+.coin-area.mining-active .coin-wrapper::before{border-color:rgba(143,245,210,.95);animation-play-state:running}
+.coin-area.mining-active .coin-wrapper::after{border-color:var(--mint);box-shadow:0 0 50px rgba(46,230,168,.42),inset 0 0 34px rgba(46,230,168,.16);animation-play-state:running}
+.orbit-dot{position:absolute;border-radius:50%;z-index:3;pointer-events:none}
+.orbit-dot.d1{top:14px;left:50%;width:10px;height:10px;background:var(--mint);box-shadow:0 0 15px var(--mint)}
+.orbit-dot.d2{bottom:30px;left:24px;width:8px;height:8px;background:var(--pink);box-shadow:0 0 13px var(--pink)}
+.orbit-dot.d3{bottom:54px;right:18px;width:7px;height:7px;background:var(--cyan);box-shadow:0 0 13px var(--cyan)}
+.coin-area.mining-active .orbit-dot{animation:sparkle 1.5s ease-in-out infinite alternate}
+.coin-area.mining-active .orbit-dot.d2{animation-delay:-.5s}
+.coin-area.mining-active .orbit-dot.d3{animation-delay:-1s}
+@keyframes sparkle{from{opacity:.35;transform:scale(.72)}to{opacity:1;transform:scale(1.4)}}
 .coin-circle{
-  width:172px;height:172px;border-radius:50%;
-  background:linear-gradient(155deg,var(--card2),var(--bg));
+  width:178px;height:178px;border-radius:58px;z-index:2;position:relative;transform:rotate(-3deg);
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  border:1.5px solid var(--gold-border);z-index:2;
-  animation:logoFloat 2.8s ease-in-out infinite;
-  animation-play-state:paused;
+  background:
+    radial-gradient(circle at 28% 18%,rgba(255,255,255,.42),transparent 44%),
+    radial-gradient(circle at 85% 105%,rgba(255,110,199,.38),transparent 55%),
+    linear-gradient(150deg,#3D1E8F 0%,#241055 55%,#12062F 100%);
+  border:1.5px solid rgba(168,132,255,.65);
+  box-shadow:0 30px 58px rgba(8,0,40,.6),0 0 0 8px rgba(124,77,255,.10),
+    inset 0 2px 3px rgba(255,255,255,.35),inset 0 -20px 36px rgba(0,0,0,.5);
+  animation:gemFloat 3.4s ease-in-out infinite;animation-play-state:paused;
 }
+.coin-circle::before{content:"";position:absolute;inset:12px;border-radius:46px;border:1px dashed rgba(143,245,210,.4);pointer-events:none}
 .coin-area.mining-active .coin-circle{
-  border-color:var(--gold);
-  box-shadow:0 0 24px rgba(245,197,66,.22),inset 0 0 18px rgba(22,119,255,.2);
+  border-color:var(--mint);
+  box-shadow:0 30px 58px rgba(8,0,40,.6),0 0 56px rgba(46,230,168,.42),0 0 0 8px rgba(46,230,168,.12),
+    inset 0 2px 3px rgba(255,255,255,.35),inset 0 -20px 36px rgba(0,0,0,.5);
   animation-play-state:running;
 }
-.coin-crown{
-  font-size:28px;margin-bottom:3px;
-  animation:crownSpin 3.6s ease-in-out infinite;
-  animation-play-state:paused;
+.coin-crown{font-size:32px;margin-bottom:2px;filter:drop-shadow(0 6px 14px rgba(255,193,92,.55));animation:crownSwing 3.6s ease-in-out infinite;animation-play-state:paused}
+.coin-area.mining-active .coin-crown{animation-play-state:running}
+.coin-text{
+  font-size:47px;font-weight:800;letter-spacing:2px;line-height:1;
+  background:linear-gradient(115deg,#D9FFF0,#2EE6A8 45%,#38D6F5);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 14px rgba(46,230,168,.4));
 }
-.coin-area.mining-active .coin-crown{
-  animation-play-state:running;
+.coin-sub{font-size:10px;letter-spacing:6px;color:#D9CFFF;font-weight:800;margin-top:6px;padding-left:6px}
+@keyframes orbitSpin{to{transform:rotate(360deg)}}
+@keyframes pulseRing{0%,100%{transform:scale(1);opacity:.82}50%{transform:scale(1.045);opacity:1}}
+@keyframes gemFloat{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(2deg) translateY(-7px)}}
+@keyframes crownSwing{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-11deg) scale(1.1)}75%{transform:rotate(11deg) scale(1.1)}}
+.session-text{
+  color:var(--muted);font-size:13px;font-weight:600;margin:18px 0;width:100%;text-align:center;
+  padding:11px 16px;border-radius:16px;background:rgba(0,0,0,.28);border:1px solid var(--border);
 }
-.coin-text{font-size:42px;font-weight:900;color:var(--gold);letter-spacing:2px}
-.coin-sub{font-size:10px;letter-spacing:4px;color:var(--gold2);font-weight:700}
+.session-text strong{color:#fff}
+.session-text #sessionMined{color:var(--mint-2)}
 
-@keyframes orbitSpin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
-@keyframes pulseRing{0%,100%{transform:scale(1);opacity:.75}50%{transform:scale(1.04);opacity:1}}
-@keyframes logoFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.03)}}
-@keyframes crownSpin{0%,100%{transform:rotate(0deg) scale(1)}25%{transform:rotate(-10deg) scale(1.08)}75%{transform:rotate(10deg) scale(1.08)}}
+/* ---------- pill buttons ---------- */
+.main-btn{
+  width:100%;padding:17px 20px;border-radius:999px;font-size:14px;font-weight:800;letter-spacing:.8px;
+  position:relative;overflow:hidden;transition:transform .15s ease,opacity .2s ease;
+}
+.main-btn::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);transform:translateX(-130%);transition:transform .55s ease;pointer-events:none}
+.main-btn:active{transform:scale(.972)}
+.main-btn:active::after{transform:translateX(130%)}
+.main-btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.btn-gold{background:var(--grad-mint);color:#03251A;box-shadow:var(--shadow-mint)}
+.btn-connect{background:var(--grad-violet);color:#fff;box-shadow:0 14px 34px rgba(106,53,240,.42),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-danger{background:linear-gradient(120deg,#FF8A94,#E83A4B);color:#fff;box-shadow:0 14px 32px rgba(232,58,75,.36)}
+.btn-small{padding:13px 10px;font-size:11.5px}
 
-.session-text{color:var(--muted);font-size:13px;font-weight:500;margin:14px 0 18px;text-align:center}
-.session-text strong{color:#FFF}
-.main-btn{width:100%;padding:16px;border:0;border-radius:14px;font-size:14px;font-weight:800;transition:.18s}
-.main-btn:active{transform:scale(.98);opacity:.88}
-.main-btn:disabled{opacity:.6;cursor:not-allowed}
-.btn-connect{background:var(--blue);color:#FFF}
-.btn-gold{background:var(--gold);color:#080D18}
-.btn-danger{background:var(--red);color:#FFF}
-.btn-small{padding:11px 10px;font-size:11px}
+/* ---------- cards & lists ---------- */
 .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
-.info-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px}
-.info-icon{font-size:21px;margin-bottom:10px}
-.info-label{color:var(--muted);font-size:11px;margin-bottom:7px}
-.info-value{font-size:17px;font-weight:800;color:var(--gold)}
+.info-box{
+  border-radius:26px;padding:18px;box-shadow:var(--shadow);
+  background:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+  border:1px solid var(--border);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+.info-icon{
+  width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:19px;margin-bottom:12px;border-radius:50%;
+  background:linear-gradient(145deg,rgba(46,230,168,.30),rgba(56,214,245,.14));border:1px solid var(--mint-border);
+}
+.info-label{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px}
+.info-value{font-size:20px;font-weight:800;color:var(--mint-2);letter-spacing:-.3px}
 .list-card{
-  width:100%;padding:15px;background:var(--card);
-  border:1px solid var(--border);border-radius:16px;
-  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  width:100%;padding:16px 17px;border-radius:26px;position:relative;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+  border:1px solid var(--border);box-shadow:var(--shadow);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  transition:transform .15s ease,border-color .2s ease;
 }
-.list-card.highlight{border-color:var(--gold-border);background:var(--card2)}
-.list-left{display:flex;align-items:center;gap:12px;min-width:0}
+.list-card.highlight{border-color:var(--mint-border);background:linear-gradient(150deg,rgba(46,230,168,.16),rgba(124,77,255,.10))}
+.list-card[onclick]{cursor:pointer}
+.list-card[onclick]:active{transform:scale(.984)}
+.list-left{display:flex;align-items:center;gap:13px;min-width:0}
 .task-icon{
-  width:42px;height:42px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
-  border-radius:12px;background:rgba(22,119,255,.14);border:1px solid var(--blue-border);font-size:18px;
+  width:48px;height:48px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:20px;border-radius:50%;
+  background:linear-gradient(145deg,rgba(157,107,255,.34),rgba(255,110,199,.16));
+  border:1px solid var(--violet-border);box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
 }
-.list-title{font-size:13px;font-weight:700;margin-bottom:4px;overflow-wrap:anywhere;color:#FFF}
-.list-sub{color:var(--muted);font-size:11px}
-.list-value{color:var(--gold);font-size:12px;font-weight:800;white-space:nowrap}
-.task-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0}
-.task-btn{border:0;border-radius:9px;padding:9px 13px;background:var(--gold);color:#080D18;font-weight:800;font-size:11px;white-space:nowrap}
-.task-btn.claim-ready{background:var(--green);color:#080D18}
-.task-btn.claimed{background:rgba(34,197,139,.14);color:var(--green)}
-.task-btn.cooldown{background:rgba(245,197,66,.14);color:var(--gold);border:1px solid var(--gold-border)}
-.task-btn.locked-verify{background:rgba(239,68,68,.16);color:#FF8E8E;border:1px solid rgba(239,68,68,.35)}
-.join-confirm-label{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--blue2);cursor:pointer;user-select:none}
-.join-confirm-label input{accent-color:var(--green);cursor:pointer}
+.list-title{font-size:14px;font-weight:800;margin-bottom:4px;overflow-wrap:anywhere;color:#fff;letter-spacing:-.2px}
+.list-sub{color:var(--muted);font-size:12px;line-height:1.55}
+.list-value{color:var(--mint);font-size:12px;font-weight:800;white-space:nowrap;letter-spacing:.4px}
+.task-actions{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex-shrink:0}
+.task-btn{
+  border-radius:999px;padding:11px 17px;font-weight:800;font-size:11.5px;letter-spacing:.4px;white-space:nowrap;
+  background:var(--grad-mint);color:#03251A;box-shadow:0 9px 22px rgba(23,201,141,.32);
+  transition:transform .15s ease;
+}
+.task-btn:active{transform:scale(.94)}
+.task-btn.claim-ready{background:linear-gradient(120deg,#8FF5D2,#2EE6A8);box-shadow:0 9px 24px rgba(46,230,168,.45)}
+.task-btn.claimed{background:rgba(46,230,168,.14);color:var(--mint-2);border:1px solid var(--mint-border);box-shadow:none}
+.task-btn.cooldown{background:rgba(255,193,92,.14);color:#FFD98A;border:1px solid rgba(255,193,92,.42);box-shadow:none}
+.task-btn.locked-verify{background:rgba(255,100,115,.15);color:#FFA3AC;border:1px solid rgba(255,100,115,.42);box-shadow:none}
+.task-btn:disabled{opacity:.65}
+.task-timer-sub{color:var(--muted);font-size:10.5px;font-weight:700}
+.join-confirm-label{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;color:var(--cyan);cursor:pointer;user-select:none}
+.join-confirm-label input{accent-color:var(--mint);cursor:pointer;width:15px;height:15px}
+#dynamicTasksList,#liveLeaderboardList,#historyListContainer,#teamMembersContainer{display:flex;flex-direction:column;gap:12px;width:100%}
+
+/* referral / copy */
 .copy-box{
-  width:100%;padding:12px 14px;border-radius:12px;background:var(--bg);
-  border:1px solid var(--border);color:var(--blue2);font-size:12px;
-  overflow-wrap:anywhere;text-align:center;margin:8px 0;
+  width:100%;padding:14px 15px;border-radius:18px;margin:8px 0;text-align:center;overflow-wrap:anywhere;
+  background:rgba(4,2,18,.55);border:1.5px dashed rgba(56,214,245,.45);
+  color:#A5ECFF;font-size:12.5px;font-weight:700;letter-spacing:.3px;
 }
-.ref-field-label{color:var(--muted);font-size:11px;font-weight:700;margin-top:10px}
-.button-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ref-field-label{color:var(--muted);font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-top:16px}
+.button-row{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
 .button-row>*{flex:1;min-width:95px}
+.target-progress{
+  background:rgba(56,214,245,.09);border:1px solid rgba(56,214,245,.34);
+  border-radius:20px;padding:6px 15px;margin-top:18px;font-size:12.5px;color:#D8F6FF;
+}
+.target-item{padding:11px 0;border-bottom:1px solid rgba(255,255,255,.09);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.target-item:last-child{border-bottom:none}
+
+/* ---------- profile ---------- */
 .profile-card{
-  display:flex;align-items:center;gap:14px;padding:18px;
-  background:var(--card);border:1px solid var(--border);border-radius:18px;
+  display:flex;align-items:center;gap:15px;padding:21px;border-radius:30px;position:relative;overflow:hidden;
+  background:
+    radial-gradient(330px 170px at 0% 0%,rgba(46,230,168,.24),transparent 66%),
+    radial-gradient(300px 180px at 105% 110%,rgba(255,110,199,.20),transparent 66%),
+    linear-gradient(155deg,rgba(255,255,255,.09),rgba(255,255,255,.03));
+  border:1px solid var(--mint-border);box-shadow:var(--shadow);
 }
-.profile-avatar{width:55px;height:55px;border-radius:16px;flex-shrink:0}
+.profile-avatar{width:62px;height:62px;font-size:24px}
 .profile-meta{flex:1;min-width:0}
-.profile-name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px}
-.profile-name{font-size:16px;font-weight:800;color:var(--gold);overflow-wrap:anywhere}
+.profile-name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.profile-name{font-size:17px;font-weight:800;color:#fff;overflow-wrap:anywhere;letter-spacing:-.3px}
 .joined-badge{
-  display:inline-flex;align-items:center;gap:4px;
-  padding:4px 9px;border-radius:999px;
-  background:rgba(22,119,255,.14);border:1px solid var(--blue-border);
-  color:var(--blue2);font-size:10px;font-weight:700;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:4px;padding:5px 11px;border-radius:999px;
+  background:rgba(56,214,245,.14);border:1px solid rgba(56,214,245,.38);
+  color:#A5ECFF;font-size:10px;font-weight:800;white-space:nowrap;
 }
-.profile-username{color:var(--blue2);font-size:12px}
+.profile-username{color:var(--cyan);font-size:13px;font-weight:700}
 .id-pair-card{
-  width:100%;padding:16px;background:var(--card);
-  border:1px solid var(--border);border-radius:16px;
-  display:flex;align-items:flex-start;gap:12px;
+  width:100%;padding:19px;border-radius:28px;display:flex;align-items:flex-start;gap:14px;
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+  border:1px solid var(--border);box-shadow:var(--shadow);
 }
 .id-pair-content{flex:1;min-width:0}
-.id-block-item + .id-block-item{margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
+.id-block-item+.id-block-item{margin-top:15px;padding-top:15px;border-top:1px solid rgba(255,255,255,.09)}
 .id-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.id-value-wrap{display:inline-flex;align-items:center;gap:6px;min-width:0}
-.id-tick{color:var(--green);font-size:14px;font-weight:900;line-height:1}
+.id-value-wrap{display:inline-flex;align-items:center;gap:7px;min-width:0}
+.id-tick{
+  display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;flex-shrink:0;
+  background:rgba(46,230,168,.18);border:1px solid var(--mint-border);
+  color:var(--mint);font-size:11px;font-weight:900;line-height:1;
+}
 .copy-mini-btn{
-  border:1px solid var(--blue-border);background:rgba(22,119,255,.14);
-  color:var(--blue2);border-radius:8px;padding:6px 10px;font-size:10px;font-weight:800;
-  white-space:nowrap;
+  padding:8px 13px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.6px;white-space:nowrap;
+  background:rgba(56,214,245,.14);color:#A5ECFF;border:1px solid rgba(56,214,245,.4);
+  transition:transform .15s ease;
 }
-.copy-mini-btn:active{transform:scale(.96)}
-.inline-upline-row{display:flex;gap:8px;margin-top:8px;align-items:center}
-.inline-upline-input{
-  flex:1;padding:11px 12px;background:var(--bg);border:1px solid var(--border);
-  border-radius:10px;color:#FFF;font-size:12px;outline:none;min-width:0;
+.copy-mini-btn:active{transform:scale(.93)}
+.inline-upline-row{display:flex;gap:8px;margin-top:10px;align-items:center}
+.inline-upline-input,.withdraw-input,.team-search{
+  flex:1;min-width:0;padding:14px 16px;border-radius:999px;color:#fff;font-size:13px;outline:none;
+  background:rgba(4,2,18,.55);border:1px solid var(--border);
+  transition:border-color .2s ease,box-shadow .2s ease;
 }
-.inline-upline-input:focus{border-color:var(--gold)}
+.withdraw-input{border-radius:18px}
+.inline-upline-input::placeholder,.withdraw-input::placeholder,.team-search::placeholder{color:var(--muted-2)}
+.inline-upline-input:focus,.withdraw-input:focus,.team-search:focus{
+  border-color:var(--mint);box-shadow:0 0 0 3px rgba(46,230,168,.18);
+}
 .inline-upline-btn{
-  border:0;border-radius:10px;padding:11px 14px;background:var(--blue);
-  color:#FFF;font-size:11px;font-weight:800;white-space:nowrap;
+  border-radius:999px;padding:14px 19px;background:var(--grad-violet);color:#fff;
+  font-size:11.5px;font-weight:800;letter-spacing:.6px;white-space:nowrap;
+  box-shadow:0 10px 26px rgba(106,53,240,.4);
 }
-.inline-upline-btn:disabled{opacity:.6;cursor:not-allowed}
+.inline-upline-btn:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
 
-.podium-wrap{
-  display:grid;
-  grid-template-columns:1fr 1.18fr 1fr;
-  gap:10px;
-  align-items:end;
-  width:100%;
-  margin:4px 0 2px;
-}
+/* ---------- podium ---------- */
+.podium-wrap{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px;align-items:end;width:100%}
 .podium-card{
-  background:var(--card);
-  border:1px solid var(--border);
-  border-radius:18px;
-  padding:14px 10px;
-  text-align:center;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  gap:6px;
-  min-width:0;
+  border-radius:28px;padding:18px 10px;text-align:center;min-width:0;
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  background:linear-gradient(170deg,rgba(255,255,255,.085),rgba(255,255,255,.03));
+  border:1px solid var(--border);box-shadow:var(--shadow);
 }
 .podium-card.rank-1{
-  order:2;
-  padding:20px 10px 18px;
-  background:linear-gradient(165deg,#1A2942,#111B2C);
-  border:1.5px solid var(--gold);
-  transform:translateY(-4px);
+  order:2;padding:25px 10px 22px;transform:translateY(-6px);
+  background:radial-gradient(230px 140px at 50% 0%,rgba(143,245,210,.4),transparent 70%),var(--grad-aurora);
+  border:1.5px solid rgba(143,245,210,.7);
+  box-shadow:0 26px 50px rgba(10,40,50,.55),0 0 40px rgba(46,230,168,.28),inset 0 1px 0 rgba(255,255,255,.3);
 }
-.podium-card.rank-2{order:1;border-color:rgba(77,163,255,.35)}
-.podium-card.rank-3{order:3;border-color:rgba(34,197,139,.3)}
-.podium-num{font-weight:900;line-height:1;letter-spacing:-0.5px}
-.podium-card.rank-1 .podium-num{font-size:28px;color:var(--gold)}
-.podium-card.rank-2 .podium-num{font-size:22px;color:var(--blue2)}
-.podium-card.rank-3 .podium-num{font-size:22px;color:var(--green)}
-.podium-crown{font-size:18px;line-height:1}
-.podium-name{font-size:12px;font-weight:800;color:#FFF;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.podium-card.rank-1 .podium-name{font-size:13px;color:var(--gold2)}
-.podium-sub{font-size:10px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.podium-val{font-size:11px;font-weight:800;color:var(--gold);overflow-wrap:anywhere}
-.podium-card.rank-1 .podium-val{font-size:12px}
+.podium-card.rank-2{order:1;border-color:rgba(56,214,245,.45)}
+.podium-card.rank-3{order:3;border-color:rgba(255,110,199,.42)}
+.podium-num{font-weight:800;line-height:1;letter-spacing:-.5px}
+.podium-card.rank-1 .podium-num{font-size:32px;color:#fff;text-shadow:0 5px 18px rgba(0,0,0,.35)}
+.podium-card.rank-2 .podium-num{font-size:23px;color:var(--cyan)}
+.podium-card.rank-3 .podium-num{font-size:23px;color:var(--pink)}
+.podium-crown{font-size:21px;line-height:1;filter:drop-shadow(0 5px 12px rgba(255,193,92,.6))}
+.podium-name{font-size:12.5px;font-weight:800;color:#fff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium-card.rank-1 .podium-name{font-size:14px}
+.podium-sub{font-size:10.5px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.podium-card.rank-1 .podium-sub{color:rgba(233,255,246,.8)}
+.podium-val{font-size:11.5px;font-weight:800;color:var(--mint);overflow-wrap:anywhere}
+.podium-card.rank-1 .podium-val{font-size:13px;color:#EFFFF7}
 
+/* ---------- withdraw / history ---------- */
 .withdraw-box{
-  background:var(--card);border:1px solid var(--gold-border);
-  border-radius:18px;padding:18px;display:none;flex-direction:column;gap:12px;width:100%;
+  display:none;flex-direction:column;gap:13px;width:100%;padding:21px;border-radius:30px;
+  background:radial-gradient(330px 160px at 50% 0%,rgba(46,230,168,.18),transparent 68%),linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
+  border:1px solid var(--mint-border);box-shadow:var(--shadow);
 }
-.withdraw-box.active{display:flex}
+.withdraw-box.active{display:flex;animation:riseIn .4s ease both}
 .withdraw-closed-card{
-  display:none;width:100%;padding:16px;border-radius:18px;
-  background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);text-align:center;
+  display:none;width:100%;padding:21px;border-radius:28px;text-align:center;
+  background:rgba(255,100,115,.11);border:1px solid rgba(255,100,115,.4);
 }
 .withdraw-closed-card.active{display:block}
-.withdraw-closed-title{font-size:14px;font-weight:800;color:#FF7B7B;margin-bottom:6px}
-.withdraw-closed-text{font-size:12px;color:#DCE4F0;line-height:1.6}
-.withdraw-input{
-  width:100%;padding:13px;background:var(--bg);border:1px solid var(--border);
-  border-radius:10px;color:#FFF;font-size:14px;outline:none;
-}
-.withdraw-input:focus{border-color:var(--gold)}
+.withdraw-closed-title{font-size:14.5px;font-weight:800;color:#FF97A1;margin-bottom:7px}
+.withdraw-closed-text{font-size:12.5px;color:#EDE9FF;line-height:1.65}
+.withdraw-input{width:100%;font-size:15px;font-weight:700}
 .history-switch{
-  display:flex;gap:6px;width:100%;background:var(--card);
-  padding:6px;border-radius:14px;border:1px solid var(--border);
+  display:flex;gap:5px;width:100%;padding:5px;border-radius:999px;
+  background:rgba(255,255,255,.06);border:1px solid var(--border);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
 }
 .history-tab-btn{
-  flex:1;padding:10px 8px;border:0;border-radius:10px;
-  background:transparent;color:var(--muted);font-size:11px;font-weight:800;
-  white-space:nowrap;
+  flex:1;padding:11px 7px;border-radius:999px;background:transparent;color:var(--muted);
+  font-size:11.5px;font-weight:800;white-space:nowrap;transition:all .22s ease;
 }
-.history-tab-btn.active{background:var(--gold);color:#080D18}
-.status-pending{color:var(--gold);font-size:11px;font-weight:700}
-.status-approved{color:var(--green);font-size:11px;font-weight:700}
-.status-rejected{color:var(--red);font-size:11px;font-weight:700}
-.status-claim{color:var(--blue2);font-size:11px;font-weight:700}
-.target-progress{
-  background:rgba(22,119,255,.1);border:1px solid var(--blue-border);
-  border-radius:12px;padding:12px;margin-top:12px;font-size:12px;color:var(--blue2);text-align:left;
+.history-tab-btn.active{background:var(--grad-mint);color:#03251A;box-shadow:0 9px 22px rgba(23,201,141,.34)}
+.status-pending{color:#FFD98A;font-size:11.5px;font-weight:800}
+.status-approved{color:var(--mint);font-size:11.5px;font-weight:800}
+.status-rejected{color:var(--red);font-size:11.5px;font-weight:800}
+.status-claim{color:var(--cyan);font-size:11.5px;font-weight:800}
+
+/* ---------- fullscreen / team ---------- */
+.fullscreen-screen,.team-screen{
+  position:fixed;inset:0;overflow-y:auto;padding-bottom:44px;
+  background:
+    radial-gradient(660px 400px at 88% -80px,rgba(255,110,199,.2),transparent 64%),
+    radial-gradient(720px 460px at -10% 6%,rgba(124,77,255,.32),transparent 66%),
+    linear-gradient(180deg,#0E0824,var(--bg));
 }
-.target-item{padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.target-item:last-child{border-bottom:none}
-.fullscreen-screen{position:fixed;inset:0;z-index:500;display:none;flex-direction:column;background:var(--bg);overflow-y:auto;padding-bottom:36px}
-.fullscreen-screen.active{display:flex}
-.fullscreen-header{
-  position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:14px 16px;background:rgba(17,27,44,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);
+.fullscreen-screen{z-index:500;display:none;flex-direction:column}
+.team-screen{z-index:600;display:none;flex-direction:column}
+.fullscreen-screen.active,.team-screen.active{display:flex}
+.fullscreen-header,.team-header{
+  position:sticky;top:12px;z-index:20;
+  width:min(624px,calc(100% - 24px));margin:12px auto 0;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 14px;border-radius:24px;
+  background:linear-gradient(140deg,rgba(52,34,105,.85),rgba(22,14,52,.85));
+  border:1px solid rgba(255,255,255,.13);
+  backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);
+  box-shadow:0 18px 42px rgba(2,0,16,.5),inset 0 1px 0 rgba(255,255,255,.16);
 }
 .back-btn{
-  border:1px solid var(--border);background:var(--card2);color:#FFF;
-  padding:9px 14px;border-radius:11px;font-size:12px;font-weight:800;white-space:nowrap;
+  padding:10px 16px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap;color:#fff;
+  background:rgba(255,255,255,.09);border:1px solid var(--border);
+  transition:transform .15s ease;
 }
-.fullscreen-body{width:100%;max-width:640px;margin:0 auto;padding:18px 16px;display:flex;flex-direction:column;gap:14px}
-.bottom-nav{
-  position:fixed;bottom:0;left:0;width:100%;display:flex;justify-content:space-around;align-items:center;
-  padding:10px 0 calc(10px + env(safe-area-inset-bottom));
-  background:rgba(17,27,44,.96);border-top:1px solid var(--border);backdrop-filter:blur(12px);z-index:100;
+.back-btn:active{transform:scale(.94)}
+.fullscreen-body,.team-body{width:100%;max-width:652px;margin:0 auto;padding:20px 14px;display:flex;flex-direction:column;gap:14px}
+.team-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.team-stat{
+  border-radius:26px;padding:17px 8px;text-align:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.085),rgba(255,255,255,.03));
+  border:1px solid var(--border);box-shadow:var(--shadow);
 }
-.nav-item{width:20%;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--muted);font-size:11px;font-weight:600;cursor:pointer}
-.nav-icon{font-size:21px;filter:grayscale(1);opacity:.68}
-.nav-item.active{color:var(--gold)}
-.nav-item.active .nav-icon{filter:none;opacity:1}
-.modal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.78);backdrop-filter:blur(6px)}
-.modal-content{
-  width:100%;max-width:370px;padding:24px;background:var(--card);
-  border:1px solid var(--gold-border);border-radius:20px;
+.team-stat strong{
+  display:block;margin-top:7px;font-size:24px;font-weight:800;letter-spacing:-.5px;
+  background:linear-gradient(115deg,#8FF5D2,#2EE6A8,#38D6F5);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
 }
-.modal-title{text-align:center;font-size:19px;font-weight:800;color:var(--gold);margin-bottom:10px}
-.modal-sub{text-align:center;font-size:12px;color:var(--muted);margin-bottom:16px}
-.modal-close{width:100%;padding:12px;border:1px solid var(--border);border-radius:11px;background:var(--card2);color:#FFF;margin-top:10px;font-weight:700}
-.empty-state{text-align:center;padding:30px 15px;color:var(--muted);font-size:13px;background:var(--card);border:1px solid var(--border);border-radius:16px}
-.ban-screen{position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;padding:25px;text-align:center;background:var(--bg)}
-.ban-screen.active{display:flex}
-.team-screen{position:fixed;inset:0;z-index:600;display:none;flex-direction:column;background:var(--bg);overflow-y:auto;padding-bottom:30px}
-.team-screen.active{display:flex}
-.team-header{
-  position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;
-  padding:14px 16px;background:rgba(17,27,44,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);
-}
-.team-body{width:100%;max-width:640px;margin:auto;padding:18px 16px;display:flex;flex-direction:column;gap:14px}
-.team-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-.team-stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:13px 8px;text-align:center}
-.team-stat strong{display:block;color:var(--gold);font-size:20px;margin-top:6px}
-.team-stat span{color:var(--muted);font-size:10px}
-.team-search{
-  width:100%;padding:14px;background:var(--card);border:1px solid var(--border);
-  border-radius:12px;color:#FFF;outline:none;font-size:13px;
-}
-.team-search:focus{border-color:var(--gold)}
-.team-search-results{color:var(--muted);font-size:11px}
-.team-level-section{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.team-stat span{color:var(--muted);font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+.team-search{width:100%}
+.team-search-results{color:var(--muted);font-size:11.5px;font-weight:600;padding-left:6px}
+.team-level-section{display:flex;flex-direction:column;gap:11px;margin-top:4px}
 .team-level-title{
-  padding:13px;background:var(--card2);border:1px solid var(--border);
-  border-radius:12px;font-size:14px;font-weight:800;color:var(--gold);margin-top:5px;
+  padding:14px 17px;border-radius:20px;font-size:14px;font-weight:800;color:var(--mint-2);margin-top:6px;
+  background:linear-gradient(90deg,rgba(46,230,168,.18),rgba(124,77,255,.12));
+  border:1px solid var(--mint-border);
 }
 .team-member{
-  background:var(--card);border:1px solid var(--border);border-radius:15px;
-  padding:14px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px;
+  border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:11px;
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.03));
+  border:1px solid var(--border);box-shadow:var(--shadow);
 }
 .team-member-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .team-member-name-wrap{display:flex;flex-direction:column;gap:4px;min-width:0}
-.team-member-name{font-size:14px;font-weight:800;overflow-wrap:anywhere;color:#FFF}
-.team-member-joined{font-size:10px;color:var(--blue2);font-weight:600}
-.team-member-info{color:var(--muted);font-size:11px;overflow-wrap:anywhere;line-height:1.5}
+.team-member-name{font-size:14.5px;font-weight:800;overflow-wrap:anywhere;color:#fff}
+.team-member-joined{font-size:10.5px;color:var(--cyan);font-weight:700}
+.team-member-info{color:var(--muted);font-size:11.5px;overflow-wrap:anywhere;line-height:1.65}
 .team-copy-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
 .team-copy-btn{
-  background:rgba(22,119,255,.14);color:var(--blue2);border:1px solid var(--blue-border);
-  padding:9px 10px;border-radius:9px;font-size:10px;font-weight:800;
+  padding:10px 13px;border-radius:999px;font-size:10.5px;font-weight:800;
+  background:rgba(56,214,245,.13);color:#A5ECFF;border:1px solid rgba(56,214,245,.4);
+  transition:transform .15s ease;
 }
+.team-copy-btn:active{transform:scale(.93)}
 
-.mtr-toast{
-  position:fixed;bottom:86px;left:50%;
-  transform:translateX(-50%) translateY(14px);
-  background:var(--card2);color:#FFF;
-  border:1px solid var(--gold-border);
-  padding:10px 16px;border-radius:12px;
-  display:flex;align-items:center;gap:8px;
-  font-size:12.5px;font-weight:600;
-  opacity:0;pointer-events:none;
-  transition:opacity .2s ease,transform .2s ease;
-  z-index:12000;max-width:90%;white-space:nowrap;
+/* ---------- bottom dock ---------- */
+.bottom-nav{
+  position:fixed;z-index:100;left:50%;transform:translateX(-50%);
+  bottom:calc(14px + env(safe-area-inset-bottom));
+  width:min(580px,calc(100% - 24px));
+  display:flex;align-items:stretch;gap:4px;padding:7px;border-radius:30px;
+  background:linear-gradient(180deg,rgba(58,38,118,.88),rgba(24,14,58,.92));
+  border:1px solid rgba(255,255,255,.15);
+  backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);
+  box-shadow:0 24px 52px rgba(2,0,20,.6),inset 0 1px 0 rgba(255,255,255,.18);
 }
-.mtr-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.mtr-toast-icon{color:var(--green);font-weight:900}
-.mtr-toast.warn .mtr-toast-icon{color:var(--gold)}
+.nav-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:9px 2px 8px;border-radius:23px;cursor:pointer;
+  color:var(--muted);font-size:10.5px;font-weight:800;letter-spacing:.3px;
+  transition:all .22s ease;user-select:none;
+}
+.nav-icon{font-size:20px;line-height:1.15;filter:grayscale(1);opacity:.62;transition:all .22s ease}
+.nav-item.active{
+  color:#03251A;background:var(--grad-mint);
+  box-shadow:0 12px 26px rgba(23,201,141,.42),inset 0 1px 0 rgba(255,255,255,.6);
+}
+.nav-item.active .nav-icon{filter:none;opacity:1;transform:translateY(-1px) scale(1.1)}
+.nav-item:active{transform:scale(.94)}
 
-.mtr-notice-modal{
-  position:fixed;inset:0;z-index:11000;
-  display:none;align-items:center;justify-content:center;
-  padding:20px;background:rgba(8,13,24,.82);backdrop-filter:blur(6px);
+/* ---------- modals / toast / notice ---------- */
+.modal,.mtr-notice-modal{
+  position:fixed;inset:0;align-items:center;justify-content:center;padding:20px;
+  background:rgba(5,2,20,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 }
+.modal{z-index:1000;display:none}
+.mtr-notice-modal{z-index:11000;display:none}
 .mtr-notice-modal.active{display:flex}
-.mtr-notice-card{
-  width:100%;max-width:350px;background:var(--card);
-  border:1px solid var(--gold-border);border-radius:18px;
-  padding:20px;text-align:center;
+.modal-content,.mtr-notice-card{
+  width:100%;max-width:382px;padding:27px 23px;border-radius:32px;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;gap:12px;
+  background:
+    radial-gradient(350px 180px at 50% -60px,rgba(46,230,168,.3),transparent 68%),
+    radial-gradient(300px 200px at 110% 115%,rgba(255,110,199,.22),transparent 66%),
+    linear-gradient(165deg,#2A1760,#140A38);
+  border:1px solid var(--violet-border);
+  box-shadow:0 36px 84px rgba(2,0,20,.7),inset 0 1px 0 rgba(255,255,255,.2);
+  animation:modalPop .36s cubic-bezier(.22,.9,.32,1.18) both;
 }
-.mtr-notice-title{font-size:16px;font-weight:800;color:var(--gold);margin-bottom:8px}
-.mtr-notice-msg{font-size:13px;line-height:1.55;color:#DCE4F0;margin-bottom:16px;white-space:pre-line}
-.mtr-notice-btn{
-  width:100%;padding:12px;border:0;border-radius:11px;
-  background:var(--gold);color:#080D18;font-size:13px;font-weight:800;
+@keyframes modalPop{from{opacity:0;transform:translateY(24px) scale(.95)}to{opacity:1;transform:translateY(0) scale(1)}}
+.modal-title{text-align:center;font-size:20px;font-weight:800;letter-spacing:-.3px;color:#fff}
+.modal-sub{text-align:center;font-size:12.5px;color:var(--muted);margin-top:-6px;margin-bottom:4px}
+.modal-close{
+  width:100%;padding:14px;border-radius:999px;margin-top:2px;font-weight:800;font-size:12.5px;letter-spacing:.6px;color:#fff;
+  background:rgba(255,255,255,.09);border:1px solid var(--border);
+}
+.modal-close:active{transform:scale(.97)}
+.mtr-notice-card{text-align:center}
+.mtr-notice-title{font-size:17px;font-weight:800;color:#fff}
+.mtr-notice-msg{font-size:13.5px;line-height:1.65;color:#EDE9FF;white-space:pre-line}
+.mtr-notice-btn{width:100%;padding:14px;border-radius:999px;background:var(--grad-mint);color:#03251A;font-size:13.5px;font-weight:800;box-shadow:var(--shadow-mint)}
+.mtr-toast{
+  position:fixed;bottom:calc(108px + env(safe-area-inset-bottom));left:50%;z-index:12000;
+  transform:translateX(-50%) translateY(16px) scale(.97);
+  display:flex;align-items:center;gap:9px;max-width:90%;white-space:nowrap;
+  padding:12px 18px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(64,42,128,.95),rgba(28,16,68,.95));
+  border:1px solid var(--mint-border);color:#fff;
+  font-size:12.5px;font-weight:700;
+  box-shadow:0 18px 44px rgba(2,0,20,.55),inset 0 1px 0 rgba(255,255,255,.2);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease;
+}
+.mtr-toast.show{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}
+.mtr-toast-icon{
+  display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;flex-shrink:0;
+  background:rgba(46,230,168,.2);color:var(--mint);font-weight:900;font-size:11px;
+}
+.mtr-toast.warn .mtr-toast-icon{background:rgba(255,193,92,.2);color:#FFD98A}
+
+/* empty / ban */
+.empty-state{
+  text-align:center;padding:36px 18px;color:var(--muted);font-size:13px;font-weight:600;line-height:1.65;border-radius:26px;
+  background:rgba(255,255,255,.045);border:1.5px dashed rgba(255,255,255,.16);
+}
+.ban-screen{
+  position:fixed;inset:0;z-index:9999;display:none;flex-direction:column;align-items:center;justify-content:center;
+  padding:25px;text-align:center;
+  background:radial-gradient(580px 380px at 50% 30%,rgba(255,100,115,.16),transparent 66%),var(--bg);
+}
+.ban-screen.active{display:flex}
+
+@media(max-width:380px){
+  .balance-amount{font-size:34px}
+  .coin-wrapper{width:206px;height:206px}
+  .coin-circle{width:156px;height:156px;border-radius:50px}
+  .coin-text{font-size:40px}
+  .wallet-display{font-size:11px;padding:10px 13px}
+  .nav-item{font-size:9.5px}
+  .container{padding-left:11px;padding-right:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-@media(max-width:360px){.balance-amount{font-size:22px}.coin-wrapper{width:185px;height:185px}.coin-circle{width:150px;height:150px}.coin-text{font-size:36px}.wallet-display{font-size:10px;padding:8px}}
+/* ============================================================
+   V5 PRO DASHBOARD — structured fintech layout, all pages
+   Calm navy + cyan, sharp cards, data-first home dashboard.
+   ============================================================ */
+:root{
+  --bg:#050A13;
+  --violet:#2563EB; --violet-2:#60A5FA;
+  --mint:#22D3EE; --mint-2:#A5F3FC;
+  --pink:#38BDF8; --cyan:#38BDF8;
+  --muted:#8CA3BF; --muted-2:#5B718C;
+  --border:rgba(148,197,255,.14);
+  --mint-border:rgba(34,211,238,.4);
+  --violet-border:rgba(96,165,250,.4);
+  --grad-mint:linear-gradient(120deg,#67E8F9,#06B6D4 60%,#0891B2);
+  --grad-violet:linear-gradient(120deg,#3B82F6,#1D4ED8);
+  --grad-aurora:linear-gradient(140deg,#0B1E3A,#0A2A4A 55%,#07304A);
+  --shadow:0 16px 36px rgba(0,4,14,.5),inset 0 1px 0 rgba(255,255,255,.07);
+  --shadow-mint:0 12px 30px rgba(6,182,212,.32),inset 0 1px 0 rgba(255,255,255,.5);
+}
+body{
+  background:
+    radial-gradient(700px 400px at 85% -100px,rgba(37,99,235,.26),transparent 64%),
+    radial-gradient(620px 460px at -10% 30%,rgba(6,182,212,.13),transparent 66%),
+    linear-gradient(180deg,#071120,var(--bg) 48%,#04080F);
+}
+.bg-orbs i:nth-child(1){background:rgba(37,99,235,.4)}
+.bg-orbs i:nth-child(2){background:rgba(6,182,212,.28)}
+.bg-orbs i:nth-child(3){background:rgba(56,189,248,.22)}
+.header,.fullscreen-header,.team-header{
+  border-radius:18px;top:10px;
+  background:linear-gradient(140deg,rgba(13,30,56,.9),rgba(7,17,34,.9));
+}
+.avatar{background:linear-gradient(145deg,#22D3EE,#2563EB);border-radius:14px;box-shadow:0 10px 24px rgba(6,182,212,.35)}
+.avatar img{border-radius:12px}
+.wallet-display{border-radius:12px;color:#06202E;background:linear-gradient(180deg,#CFFAFE,#67E8F9)}
+.section-heading span{border-radius:13px;background:rgba(34,211,238,.13)}
+.container{gap:14px}
+
+/* balance = data card */
+.balance-card{
+  border-radius:22px;padding:22px;text-align:left;
+  background:linear-gradient(150deg,rgba(56,189,248,.14),rgba(255,255,255,.035) 55%,rgba(37,99,235,.10));
+  border:1px solid rgba(96,165,250,.32);
+  box-shadow:var(--shadow);
+}
+.balance-card::before{background:radial-gradient(circle,rgba(103,232,249,.28),transparent 68%)}
+.premium-chip{color:#CFFAFE;background:rgba(34,211,238,.12);border-color:var(--mint-border);letter-spacing:2px}
+.premium-chip::before{content:"●";font-size:7px;color:#22D3EE}
+.balance-label{color:var(--muted)}
+.balance-amount{font-size:38px;color:#fff;text-shadow:none}
+.balance-amount small{color:#67E8F9}
+.mining-rate{color:#A5F3FC;background:rgba(34,211,238,.10);border-color:var(--mint-border);border-radius:10px}
+.balance-card .info-box{background:rgba(3,10,22,.45);border-color:var(--border)}
+.balance-card .info-label{color:var(--muted)}
+.balance-card .target-progress{background:rgba(3,10,22,.45);border-color:var(--border);color:#D9F6FF}
+
+/* home dashboard: mining panel */
+#tab-mine .coin-area{
+  border-radius:24px;padding:24px 18px 20px;
+  background:linear-gradient(170deg,rgba(255,255,255,.06),rgba(255,255,255,.025));
+  border:1px solid var(--border);box-shadow:var(--shadow);
+}
+#tab-mine .coin-wrapper{
+  width:212px;height:212px;
+  background:radial-gradient(circle,rgba(34,211,238,.16),rgba(37,99,235,.08) 52%,transparent 72%);
+}
+#tab-mine .coin-wrapper::before{border-color:rgba(96,165,250,.55)}
+#tab-mine .coin-wrapper::after{
+  inset:14px;border-color:rgba(34,211,238,.75);
+  box-shadow:0 0 34px rgba(34,211,238,.24),inset 0 0 28px rgba(34,211,238,.10);
+}
+#tab-mine .orbit-dot.d1{background:#22D3EE;box-shadow:0 0 14px #22D3EE}
+#tab-mine .orbit-dot.d2{background:#60A5FA;box-shadow:0 0 12px #60A5FA}
+#tab-mine .orbit-dot.d3{background:#A5F3FC;box-shadow:0 0 12px #A5F3FC}
+#tab-mine .coin-circle{
+  width:168px;height:168px;border-radius:50%;transform:none;
+  background:
+    radial-gradient(circle at 32% 24%,rgba(255,255,255,.28),transparent 44%),
+    linear-gradient(155deg,#12325E,#081A36 58%,#050F22);
+  border:2px solid rgba(103,232,249,.75);
+  box-shadow:0 26px 52px rgba(0,6,20,.6),0 0 0 8px rgba(34,211,238,.08),
+    inset 0 2px 3px rgba(255,255,255,.3),inset 0 -18px 34px rgba(0,0,0,.55);
+  animation:homeCoinFloat 3.4s ease-in-out infinite;animation-play-state:paused;
+}
+#tab-mine .coin-circle::before{inset:12px;border-radius:50%;border:1px dashed rgba(165,243,252,.4)}
+#tab-mine .coin-area.mining-active .coin-circle{
+  border-color:#67E8F9;animation-play-state:running;
+  box-shadow:0 26px 52px rgba(0,6,20,.6),0 0 52px rgba(34,211,238,.45),0 0 0 8px rgba(34,211,238,.12),
+    inset 0 2px 3px rgba(255,255,255,.3),inset 0 -18px 34px rgba(0,0,0,.55);
+}
+#tab-mine .coin-crown{font-size:29px}
+#tab-mine .coin-text{
+  font-size:44px;background:linear-gradient(120deg,#FFFFFF,#A5F3FC 60%,#22D3EE);
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:none;
+}
+#tab-mine .coin-sub{color:#93C5FD}
+@keyframes homeCoinFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+#tab-mine .session-text{
+  width:100%;margin:18px 0 14px;padding:12px 16px;border-radius:14px;
+  background:rgba(3,10,22,.5);border:1px solid var(--border);font-size:13.5px;
+}
+#tab-mine .session-text #sessionMined{color:#67E8F9}
+#tab-mine #actionBtn{border-radius:16px;padding:17px;font-size:14.5px}
+
+/* compact stat tiles */
+.info-grid{gap:11px}
+.info-box{border-radius:18px;padding:15px 16px;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}
+.info-icon{grid-row:span 2;width:44px;height:44px;margin:0;border-radius:13px;background:rgba(34,211,238,.13);border-color:var(--mint-border)}
+.info-label{margin:0 0 3px}
+.info-value{font-size:19px;color:#fff}
+.balance-card .info-box{display:block}
+.balance-card .info-label{margin-bottom:6px}
+
+/* cards, buttons, nav: sharper pro shapes */
+.list-card,.team-member,.id-pair-card{border-radius:18px}
+.task-icon{border-radius:13px;background:rgba(37,99,235,.18);border-color:var(--violet-border)}
+.list-value{color:#67E8F9}
+.main-btn{border-radius:16px}
+.btn-gold{color:#04222E}
+.task-btn{border-radius:11px;color:#04222E}
+.history-switch{border-radius:14px}
+.history-tab-btn{border-radius:10px}
+.history-tab-btn.active{color:#04222E}
+.profile-card{border-radius:22px;border-color:rgba(96,165,250,.34);
+  background:radial-gradient(330px 170px at 0% 0%,rgba(34,211,238,.18),transparent 66%),linear-gradient(155deg,rgba(255,255,255,.08),rgba(255,255,255,.03))}
+.profile-avatar{border-radius:16px}
+.copy-box{border-radius:13px;border-color:rgba(103,232,249,.45);color:#A5F3FC}
+.inline-upline-input,.team-search{border-radius:13px}
+.inline-upline-btn,.copy-mini-btn,.team-copy-btn,.back-btn{border-radius:11px}
+.podium-card{border-radius:20px}
+.podium-card.rank-1{background:linear-gradient(165deg,#0E3A5C,#082544);border-color:rgba(103,232,249,.7);
+  box-shadow:0 24px 48px rgba(0,10,30,.55),0 0 34px rgba(34,211,238,.24)}
+.podium-card.rank-1 .podium-sub{color:#BAE6FD}
+.podium-val{color:#67E8F9}
+.team-stat{border-radius:18px}
+.team-stat strong{background:linear-gradient(115deg,#fff,#67E8F9);-webkit-background-clip:text;background-clip:text}
+.team-level-title{border-radius:14px;color:#A5F3FC;background:linear-gradient(90deg,rgba(34,211,238,.16),rgba(37,99,235,.10));border-color:var(--mint-border)}
+.withdraw-box{border-radius:22px;border-color:var(--mint-border);
+  background:radial-gradient(330px 160px at 50% 0%,rgba(34,211,238,.16),transparent 68%),linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.03))}
+.bottom-nav{border-radius:22px;background:linear-gradient(180deg,rgba(13,32,60,.92),rgba(6,15,30,.94))}
+.nav-item{border-radius:16px}
+.nav-item.active{color:#04222E}
+.modal-content,.mtr-notice-card{border-radius:24px;border-color:rgba(96,165,250,.42);
+  background:radial-gradient(350px 180px at 50% -60px,rgba(34,211,238,.26),transparent 68%),linear-gradient(165deg,#10294E,#07162E)}
+.modal-close,.mtr-notice-btn{border-radius:13px}
+.mtr-notice-btn{color:#04222E}
+.mtr-toast{background:linear-gradient(180deg,rgba(16,42,76,.96),rgba(7,20,40,.96));border-color:var(--mint-border)}
+.empty-state{border-radius:18px}
+
+@media(max-width:380px){
+  .balance-amount{font-size:32px}
+  #tab-mine .coin-wrapper{width:192px;height:192px}
+  #tab-mine .coin-circle{width:152px;height:152px}
+  #tab-mine .coin-text{font-size:39px}
+}
+
+/* ============================================================
+   V6 PREMIUM POLISH + MTR WALLET
+   Richer glass, gradient borders, wallet send/receive/history.
+   ============================================================ */
+body::after{
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(520px 300px at 50% 0%,rgba(103,232,249,.10),transparent 70%);
+}
+.balance-card,#tab-mine .coin-area,.list-card,.info-box,.profile-card,.id-pair-card,.podium-card,.team-member{
+  border-color:rgba(148,197,255,.20);
+}
+.balance-card::before{animation:walletShine 6s ease-in-out infinite}
+@keyframes walletShine{0%,55%{opacity:.55}80%,100%{opacity:1}}
+.main-btn{box-shadow:0 14px 34px rgba(6,182,212,.30),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn-connect{box-shadow:0 14px 34px rgba(37,99,235,.42),inset 0 1px 0 rgba(255,255,255,.4)}
+.bottom-nav{border-color:rgba(148,197,255,.24)}
+.lb-top-chip{
+  align-self:flex-start;padding:7px 13px;border-radius:999px;font-size:10.5px;font-weight:800;letter-spacing:1px;
+  color:#A5F3FC;background:rgba(34,211,238,.11);border:1px solid var(--mint-border);
+}
+.profile-wallet-btn{padding:18px;font-size:14.5px}
+
+/* wallet screen */
+.wallet-screen{z-index:650}
+.wallet-screen-title{font-size:16px;font-weight:800;color:#fff;letter-spacing:-.2px}
+.wallet-hero{
+  width:100%;padding:26px 22px;border-radius:26px;position:relative;overflow:hidden;text-align:left;
+  background:
+    radial-gradient(380px 210px at 88% -70px,rgba(103,232,249,.38),transparent 68%),
+    radial-gradient(300px 200px at -10% 115%,rgba(37,99,235,.42),transparent 66%),
+    linear-gradient(145deg,#0C2B52,#071A36 58%,#051226);
+  border:1px solid rgba(103,232,249,.42);
+  box-shadow:0 28px 56px rgba(0,8,28,.6),inset 0 1px 0 rgba(255,255,255,.24);
+}
+.wallet-hero::after{
+  content:"";position:absolute;width:190px;height:190px;border-radius:50%;right:-70px;bottom:-110px;
+  border:24px solid rgba(255,255,255,.06);pointer-events:none;
+}
+.wallet-hero-label{color:#A5F3FC;font-size:11px;font-weight:800;letter-spacing:2.4px;text-transform:uppercase}
+.wallet-hero-amount{font-family:'Sora','Inter',sans-serif;font-size:42px;font-weight:800;letter-spacing:-1.3px;color:#fff;margin:10px 0 8px;overflow-wrap:anywhere}
+.wallet-hero-amount small{font-size:15px;letter-spacing:1.6px;color:#67E8F9}
+.wallet-hero-sub{color:#BAE6FD;font-size:12.5px;font-weight:600}
+.wallet-tabs .history-tab-btn{font-size:11px;padding:11px 4px}
+.wallet-panel{display:none;flex-direction:column;gap:14px;width:100%}
+.wallet-panel.active{display:flex;animation:riseIn .4s ease both}
+.wallet-card{
+  width:100%;padding:22px;border-radius:24px;display:flex;flex-direction:column;gap:12px;
+  background:linear-gradient(165deg,rgba(255,255,255,.075),rgba(255,255,255,.028));
+  border:1px solid rgba(148,197,255,.22);box-shadow:var(--shadow);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.wallet-card-title{font-family:'Sora','Inter',sans-serif;font-size:17px;font-weight:800;color:#fff;letter-spacing:-.3px}
+.wallet-strong{color:#67E8F9}
+.wallet-input{font-size:14px}
+#sendAddressInput{font-size:12.5px;letter-spacing:.2px}
+.wallet-hint{color:var(--muted);font-size:11.5px;line-height:1.65;text-align:center}
+.wallet-receive-card{align-items:center;text-align:center}
+.wallet-receive-card .wallet-card-title{align-self:flex-start}
+.wallet-qr-badge{
+  width:132px;height:132px;border-radius:28px;display:flex;align-items:center;justify-content:center;margin:6px 0 2px;
+  background:
+    repeating-linear-gradient(0deg,rgba(255,255,255,.16) 0 6px,transparent 6px 12px),
+    repeating-linear-gradient(90deg,rgba(255,255,255,.16) 0 6px,transparent 6px 12px),
+    linear-gradient(150deg,#0E3A5C,#071A36);
+  border:1.5px solid rgba(103,232,249,.55);
+  box-shadow:0 20px 42px rgba(0,8,28,.55),0 0 34px rgba(34,211,238,.22),inset 0 1px 0 rgba(255,255,255,.3);
+}
+.wallet-qr-badge span{
+  font-family:'Sora','Inter',sans-serif;font-size:24px;font-weight:800;letter-spacing:2px;color:#04222E;
+  background:linear-gradient(120deg,#A5F3FC,#22D3EE);padding:10px 16px;border-radius:16px;
+  box-shadow:0 10px 24px rgba(6,182,212,.4);
+}
+.wallet-address-box{font-size:13px;line-height:1.7;word-break:break-all}
+.wallet-history-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%}
+#walletHistoryList{display:flex;flex-direction:column;gap:12px;width:100%}
+.wallet-icon-receive{background:rgba(46,230,168,.16)!important;border-color:rgba(46,230,168,.45)!important;color:#2EE6A8;font-weight:900}
+.wallet-icon-send{background:rgba(56,189,248,.16)!important;border-color:rgba(56,189,248,.45)!important;color:#38BDF8;font-weight:900}
+@media(max-width:380px){
+  .wallet-hero-amount{font-size:34px}
+  .wallet-tabs .history-tab-btn{font-size:10px}
+}
+
+
+/* ============================================================
+   V7 COMPACT — less scrolling everywhere + merged profile card
+   ============================================================ */
+body{padding-bottom:96px}
+.header{top:8px;margin-top:8px;padding:9px 12px;border-radius:16px}
+.avatar{width:40px;height:40px;font-size:16px}
+.user-details h4{font-size:13.5px;margin-bottom:3px}
+.status-badge{font-size:9px;padding:3px 8px}
+.wallet-display{padding:9px 13px;font-size:11.5px}
+.container{padding:14px 12px 24px;gap:11px}
+.section-heading{font-size:19px;gap:9px}
+.section-heading span{width:34px;height:34px;font-size:16px;border-radius:11px}
+.balance-card{padding:16px 18px;border-radius:20px}
+.premium-chip{margin-bottom:10px;padding:5px 11px;font-size:9.5px}
+.balance-label{font-size:10px;letter-spacing:2px}
+.balance-amount{font-size:31px;margin:7px 0 9px}
+.balance-amount small{font-size:13px}
+.mining-rate{font-size:12px;padding:6px 11px}
+.balance-card .info-grid{margin-top:13px}
+.balance-card .main-btn{margin-top:13px}
+.balance-card .target-progress{margin-top:13px}
+.target-item{padding:8px 0}
+.main-btn{padding:14px 16px;font-size:13.5px;border-radius:14px}
+.btn-small{padding:11px 9px;font-size:11px}
+.info-grid{gap:9px}
+.info-box{padding:12px;border-radius:16px}
+.info-icon{width:38px;height:38px;font-size:17px;border-radius:11px}
+.info-value{font-size:17px}
+.list-card{padding:12px 14px;border-radius:16px}
+.task-icon{width:42px;height:42px;font-size:18px;border-radius:12px}
+.list-title{font-size:13.5px;margin-bottom:2px}
+.list-sub{font-size:11.5px}
+.copy-box{padding:11px 12px;margin:6px 0;border-radius:12px}
+.ref-field-label{margin-top:12px}
+.button-row{margin-top:11px;gap:8px}
+.history-tab-btn{padding:9px 6px;font-size:11px}
+.lb-top-chip{padding:6px 11px;font-size:10px}
+
+/* home dashboard compact */
+#tab-mine{gap:11px}
+#tab-mine .coin-area{padding:15px 14px 14px;border-radius:20px}
+#tab-mine .coin-wrapper{width:170px;height:170px}
+#tab-mine .coin-wrapper::after{inset:11px}
+#tab-mine .coin-circle{width:136px;height:136px}
+#tab-mine .coin-crown{font-size:24px}
+#tab-mine .coin-text{font-size:36px}
+#tab-mine .coin-sub{font-size:8.5px;letter-spacing:5px;margin-top:4px}
+#tab-mine .session-text{margin:13px 0 11px;padding:9px 13px;font-size:12.5px;border-radius:12px}
+#tab-mine #actionBtn{padding:14px;font-size:13.5px;border-radius:14px}
+
+/* merged profile card: photo/name/username + user ID + upline ID */
+.profile-card{flex-direction:column;align-items:stretch;gap:0;padding:16px;border-radius:20px}
+.profile-top{display:flex;align-items:center;gap:13px;min-width:0}
+.profile-avatar{width:52px;height:52px;font-size:21px}
+.profile-name{font-size:16px}
+.profile-ids{margin-top:13px;padding-top:13px;border-top:1px solid rgba(148,197,255,.16)}
+.profile-ids .id-block-item+.id-block-item{margin-top:11px;padding-top:11px}
+.inline-upline-row{margin-top:8px}
+.inline-upline-input{padding:11px 13px}
+.inline-upline-btn{padding:11px 16px}
+.profile-wallet-btn{padding:15px;font-size:14px;letter-spacing:1.2px}
+
+/* leaderboard / team / wallet compact */
+.podium-wrap{gap:8px}
+.podium-card{padding:13px 8px;border-radius:17px;gap:5px}
+.podium-card.rank-1{padding:17px 8px 15px}
+.podium-card.rank-1 .podium-num{font-size:26px}
+.podium-card.rank-2 .podium-num,.podium-card.rank-3 .podium-num{font-size:20px}
+.team-stats{gap:8px}
+.team-stat{padding:12px 6px;border-radius:15px}
+.team-stat strong{font-size:20px;margin-top:4px}
+.team-member{padding:14px;border-radius:17px}
+.fullscreen-body,.team-body{padding:14px 12px;gap:11px}
+.fullscreen-header,.team-header{top:8px;margin-top:8px;padding:9px 12px;border-radius:16px}
+.wallet-hero{padding:19px 18px;border-radius:21px}
+.wallet-hero-amount{font-size:34px;margin:7px 0 6px}
+.wallet-card{padding:17px;border-radius:20px;gap:10px}
+.wallet-qr-badge{width:104px;height:104px;border-radius:22px}
+.wallet-qr-badge span{font-size:20px;padding:8px 13px}
+.withdraw-box{padding:17px;border-radius:20px;gap:11px}
+.modal-content,.mtr-notice-card{padding:21px 19px;border-radius:21px;gap:10px}
+.empty-state{padding:26px 15px;border-radius:16px}
+.bottom-nav{bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:20px}
+.nav-item{padding:7px 2px 6px;font-size:10px;border-radius:14px;gap:2px}
+.nav-icon{font-size:18px}
+.mtr-toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+
+@media(max-width:380px){
+  .balance-amount{font-size:28px}
+  #tab-mine .coin-wrapper{width:156px;height:156px}
+  #tab-mine .coin-circle{width:124px;height:124px}
+  #tab-mine .coin-text{font-size:32px}
+  .wallet-hero-amount{font-size:30px}
+}
+
+
+/* ============================================================
+   V8 — Rank / Tasks / Friends extra-compact + real receive QR
+   ============================================================ */
+/* Rank */
+#tab-leaderboard{gap:9px}
+#tab-leaderboard .balance-card{padding:13px 16px}
+#tab-leaderboard .balance-amount{font-size:26px;margin:5px 0 7px}
+#tab-leaderboard .podium-card{padding:10px 7px;gap:4px}
+#tab-leaderboard .podium-card.rank-1{padding:13px 7px 11px;transform:translateY(-3px)}
+#tab-leaderboard .podium-crown{font-size:16px}
+#tab-leaderboard .podium-card.rank-1 .podium-num{font-size:22px}
+#tab-leaderboard .podium-card.rank-2 .podium-num,#tab-leaderboard .podium-card.rank-3 .podium-num{font-size:17px}
+#tab-leaderboard .podium-name{font-size:11.5px}
+#tab-leaderboard .podium-card.rank-1 .podium-name{font-size:12.5px}
+#tab-leaderboard .podium-sub{font-size:9.5px}
+#tab-leaderboard .podium-val{font-size:10.5px}
+#liveLeaderboardList{gap:8px}
+#tab-leaderboard .list-card{padding:8px 12px;border-radius:14px}
+#tab-leaderboard .task-icon{width:34px;height:34px;font-size:12px;font-weight:800;border-radius:10px}
+#tab-leaderboard .list-title{font-size:13px}
+#tab-leaderboard .list-sub{font-size:10.5px}
+#tab-leaderboard .list-value{font-size:11px}
+
+/* Tasks */
+#tab-tasks{gap:9px}
+#tab-tasks .balance-card{padding:13px 16px}
+#tab-tasks .balance-amount{font-size:24px;margin:5px 0 7px}
+#dynamicTasksList{gap:8px}
+#tab-tasks .list-card{padding:10px 12px;border-radius:15px}
+#tab-tasks .task-icon{width:38px;height:38px;font-size:16px;border-radius:11px}
+#tab-tasks .list-title{font-size:13px}
+#tab-tasks .list-sub{font-size:11px}
+#tab-tasks .task-btn{padding:9px 13px;font-size:11px;border-radius:10px}
+#tab-tasks .task-actions{gap:5px}
+#tab-tasks .task-lock-banner{padding:11px 13px;font-size:12px}
+
+/* Friends / referral */
+#tab-friends{gap:9px}
+#tab-friends .balance-card{padding:14px 16px}
+#tab-friends .balance-amount{font-size:27px;margin:6px 0 8px}
+#tab-friends .info-grid{margin-top:10px}
+#tab-friends .info-box{padding:10px 12px}
+#tab-friends .info-value{font-size:16px}
+#tab-friends .target-progress{margin-top:10px;padding:2px 12px}
+#tab-friends .target-item{padding:7px 0;font-size:12px}
+#tab-friends .balance-card .main-btn{margin-top:11px}
+#tab-friends .list-card{padding:13px 14px}
+#tab-friends .copy-box{padding:9px 11px;font-size:11.5px}
+#tab-friends .ref-field-label{margin-top:10px}
+#tab-friends .button-row{margin-top:10px}
+#tab-friends .btn-small{padding:10px 8px}
+
+/* real QR code with MTR in the centre */
+.wallet-qr-wrap{
+  position:relative;width:204px;height:204px;margin:4px auto 2px;padding:14px;border-radius:24px;
+  background:#FFFFFF;box-shadow:0 20px 44px rgba(0,8,28,.55),0 0 34px rgba(34,211,238,.25);
+  display:flex;align-items:center;justify-content:center;
+}
+.wallet-qr{width:176px;height:176px;display:flex;align-items:center;justify-content:center}
+.wallet-qr img,.wallet-qr canvas{width:176px!important;height:176px!important;display:block}
+.wallet-qr-logo{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  font-family:'Sora','Inter',sans-serif;font-size:15px;font-weight:800;letter-spacing:1.5px;color:#04222E;
+  background:linear-gradient(120deg,#A5F3FC,#22D3EE);
+  padding:7px 12px;border-radius:12px;border:3px solid #FFFFFF;
+  box-shadow:0 8px 20px rgba(6,182,212,.45);pointer-events:none;
+}
+@media(max-width:380px){
+  .wallet-qr-wrap{width:188px;height:188px;padding:12px}
+  .wallet-qr,.wallet-qr img,.wallet-qr canvas{width:164px!important;height:164px!important}
+}
+
 </style>
 </head>
 <body>
+<div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="ban-screen" id="bannedScreen">
     <div style="font-size:56px">🚫</div>
     <h2 style="color:#EF4444;margin:18px 0 10px">Account Suspended</h2>
@@ -451,12 +1059,16 @@ button{font-family:inherit;cursor:pointer}
         <span id="supplyStopNoticeText">Total MTR supply limit has been reached. Mining is currently paused.</span>
     </div>
     <div class="balance-card">
+        <div class="premium-chip">MTR MASTER MINING</div>
         <div class="balance-label">Total MTR Balance</div>
         <div class="balance-amount"><span id="totalBalance">0.00</span> <small>MTR</small></div>
         <div class="mining-rate" id="miningRateText">Loading mining engine...</div>
     </div>
     <div class="coin-area" id="coinArea">
         <div class="coin-wrapper">
+            <span class="orbit-dot d1" aria-hidden="true"></span>
+            <span class="orbit-dot d2" aria-hidden="true"></span>
+            <span class="orbit-dot d3" aria-hidden="true"></span>
             <div class="coin-circle">
                 <div class="coin-crown">👑</div>
                 <div class="coin-text">MTR</div>
@@ -480,10 +1092,11 @@ button{font-family:inherit;cursor:pointer}
         <div class="section-heading" style="margin-bottom:0"><span>🏆</span> Global Leaderboard</div>
         <button type="button" class="back-btn" id="refreshLeaderboardBtn" onclick="loadLeaderboard(true)">↻ Refresh</button>
     </div>
+    <div class="lb-top-chip">🌍 GLOBAL TOP 50 • ALL USERS • VERIFIED REFERRAL &amp; TEAM ONLY</div>
     <div class="history-switch">
         <button type="button" class="history-tab-btn active" id="lbTabToken" onclick="setLeaderboardMode('token')">💎 Tokens</button>
-        <button type="button" class="history-tab-btn" id="lbTabReferral" onclick="setLeaderboardMode('referral')">🎯 Referrals</button>
-        <button type="button" class="history-tab-btn" id="lbTabTeam" onclick="setLeaderboardMode('team')">👥 Total Team</button>
+        <button type="button" class="history-tab-btn" id="lbTabReferral" onclick="setLeaderboardMode('referral')">🎯 Verified Refs</button>
+        <button type="button" class="history-tab-btn" id="lbTabTeam" onclick="setLeaderboardMode('team')">👥 Verified Team</button>
     </div>
     <div class="balance-card">
         <div class="balance-label" id="myRankLabel">Your Global Token Rank</div>
@@ -537,21 +1150,19 @@ button{font-family:inherit;cursor:pointer}
 <section class="container" id="tab-profile">
     <div class="section-heading"><span>👤</span> My Profile</div>
     <div class="profile-card">
-        <div class="avatar profile-avatar" id="profileAvatar">M</div>
-        <div class="profile-meta">
-            <div class="profile-name-row">
-                <div class="profile-name" id="profileName">Master Miner</div>
-                <span class="joined-badge" id="profileJoinedBadge">🕒 Joined: --</span>
+        <div class="profile-top">
+            <div class="avatar profile-avatar" id="profileAvatar">M</div>
+            <div class="profile-meta">
+                <div class="profile-name-row">
+                    <div class="profile-name" id="profileName">Master Miner</div>
+                    <span class="joined-badge" id="profileJoinedBadge">🕒 Joined: --</span>
+                </div>
+                <div class="profile-username" id="profileUsername">@username</div>
             </div>
-            <div class="profile-username" id="profileUsername">@username</div>
         </div>
-    </div>
-    <button class="main-btn btn-gold" onclick="openTeamScreen()">👥 MY TEAM (UNLIMITED LEVELS)</button>
-    <div class="id-pair-card">
-        <div class="task-icon">🆔</div>
-        <div class="id-pair-content">
+        <div class="profile-ids">
             <div class="id-block-item">
-                <div class="list-sub">My Telegram ID</div>
+                <div class="list-sub">🆔 My User ID</div>
                 <div class="id-title-row" style="margin-top:4px">
                     <div class="id-value-wrap">
                         <div class="list-title" id="profileTelegramId" style="margin-bottom:0">-</div>
@@ -561,7 +1172,7 @@ button{font-family:inherit;cursor:pointer}
                 </div>
             </div>
             <div class="id-block-item">
-                <div class="list-sub">Upline / Master Code</div>
+                <div class="list-sub">👑 Upline ID / Master Code</div>
                 <div class="id-value-wrap" style="margin-top:4px">
                     <div class="list-title" id="profileUplineTelegramId" style="margin-bottom:0">Not Set</div>
                     <span class="id-tick" id="uplineTelegramIdTick" style="display:none">✓</span>
@@ -573,34 +1184,89 @@ button{font-family:inherit;cursor:pointer}
             </div>
         </div>
     </div>
-    <div class="list-card"><div class="list-left"><div class="task-icon">💰</div><div><div class="list-sub">Total Balance</div><div class="list-title" id="profileBalance">0.00 MTR</div></div></div></div>
-    <button class="main-btn btn-gold" id="toggleWithdrawBtn" onclick="toggleWithdrawBox()">📤 WITHDRAW MTR</button>
-    <div class="withdraw-closed-card" id="withdrawClosedCard">
-        <div class="withdraw-closed-title">🔒 Withdrawals Currently Paused</div>
-        <div class="withdraw-closed-text">Withdrawal requests are temporarily paused. Please check back later.</div>
-    </div>
-    <div class="withdraw-box" id="withdrawSectionBox">
-        <div class="list-title" style="color:var(--gold);margin-bottom:0">📤 Withdraw MTR</div>
-        <div class="list-sub" id="withdrawMinLabel">Minimum withdraw: 10 MTR</div>
-        <input type="number" id="withdrawAmountInput" class="withdraw-input" placeholder="Enter amount to withdraw" step="any">
-        <button class="main-btn btn-gold" onclick="handleWithdraw()">SUBMIT WITHDRAWAL</button>
-    </div>
+    <button class="main-btn btn-gold" onclick="openTeamScreen()">👥 MY TEAM</button>
+    <button class="main-btn btn-gold profile-wallet-btn" onclick="openMtrWallet()">👛 WALLET</button>
     <div class="list-card highlight" onclick="openFullHistoryScreen()">
         <div class="list-left"><div class="task-icon">📜</div><div><div class="list-title">History</div><div class="list-sub">View All History & Withdraw History</div></div></div>
         <div class="list-value">OPEN FULL SCREEN →</div>
     </div>
     <button class="main-btn btn-connect" onclick="openTokenomicsModal()">📊 VIEW TOKENOMICS</button>
 </section>
+<div class="fullscreen-screen wallet-screen" id="mtrWalletScreen">
+    <div class="fullscreen-header">
+        <button type="button" class="back-btn" onclick="closeMtrWallet()">← Back</button>
+        <div class="wallet-screen-title">👛 MTR Wallet</div>
+        <div style="width:64px"></div>
+    </div>
+    <div class="fullscreen-body">
+        <div class="wallet-hero">
+            <div class="wallet-hero-label">Available Balance</div>
+            <div class="wallet-hero-amount"><span id="walletBalanceAmount">0.00</span> <small>MTR</small></div>
+            <div class="wallet-hero-sub">Send, receive and withdraw your MTR</div>
+        </div>
+        <div class="history-switch wallet-tabs">
+            <button type="button" class="history-tab-btn active" id="walletTab-send" onclick="setWalletTab('send')">↗ Send</button>
+            <button type="button" class="history-tab-btn" id="walletTab-receive" onclick="setWalletTab('receive')">↙ Receive</button>
+            <button type="button" class="history-tab-btn" id="walletTab-withdraw" onclick="setWalletTab('withdraw')">📤 Withdraw</button>
+            <button type="button" class="history-tab-btn" id="walletTab-history" onclick="setWalletTab('history')">📜 History</button>
+        </div>
+
+        <div class="wallet-panel active" id="walletPanel-send">
+            <div class="wallet-card">
+                <div class="wallet-card-title">↗ Send MTR</div>
+                <div class="list-sub">Available: <strong class="wallet-strong" id="sendAvailableBalance">0.00 MTR</strong></div>
+                <div class="ref-field-label">Receiver MTR Address</div>
+                <input type="text" id="sendAddressInput" class="withdraw-input wallet-input" placeholder="Paste receiver address (MTR…)" autocomplete="off" spellcheck="false" oninput="resetMtrSendConfirm()">
+                <div class="ref-field-label">Amount (MTR)</div>
+                <input type="number" id="sendAmountInput" class="withdraw-input wallet-input" placeholder="Enter amount" step="any" min="0" oninput="resetMtrSendConfirm()">
+                <button type="button" class="main-btn btn-gold" id="mtrSendBtn" onclick="handleMtrSend()">SEND MTR</button>
+                <div class="wallet-hint" id="mtrSendHint">Minimum send: 0.01 MTR • Double-check the address before sending.</div>
+            </div>
+        </div>
+
+        <div class="wallet-panel" id="walletPanel-receive">
+            <div class="wallet-card wallet-receive-card">
+                <div class="wallet-card-title">↙ Receive MTR</div>
+                <div class="wallet-qr-wrap"><div class="wallet-qr" id="mtrReceiveQr" aria-label="MTR receive QR code"></div><div class="wallet-qr-logo" aria-hidden="true">MTR</div></div>
+                <div class="list-sub">Your unique MTR receive address. Share it with anyone who wants to send you MTR.</div>
+                <div class="copy-box wallet-address-box" id="myMtrReceiveAddress">Generating address...</div>
+                <button type="button" class="main-btn btn-gold" onclick="copyMtrReceiveAddress()">📋 COPY ADDRESS</button>
+                <div class="wallet-hint">⚠️ Only MTR sent from inside this app can arrive at this address. Never share your TON wallet seed phrase with anyone.</div>
+            </div>
+        </div>
+
+        <div class="wallet-panel" id="walletPanel-withdraw">
+            <div class="withdraw-closed-card" id="withdrawClosedCard">
+                <div class="withdraw-closed-title">🔒 Withdrawals Currently Paused</div>
+                <div class="withdraw-closed-text">Withdrawal requests are temporarily paused. Please check back later.</div>
+            </div>
+            <div class="withdraw-box" id="withdrawSectionBox">
+                <div class="list-title" style="color:var(--gold);margin-bottom:0">📤 Withdraw MTR</div>
+                <div class="list-sub" id="withdrawMinLabel">Minimum withdraw: 10 MTR</div>
+                <input type="number" id="withdrawAmountInput" class="withdraw-input" placeholder="Enter amount to withdraw" step="any">
+                <button class="main-btn btn-gold" onclick="handleWithdraw()">SUBMIT WITHDRAWAL</button>
+            </div>
+        </div>
+
+        <div class="wallet-panel" id="walletPanel-history">
+            <div class="wallet-history-head">
+                <div class="wallet-card-title" style="margin-bottom:0">📜 Send &amp; Receive History</div>
+                <button type="button" class="back-btn" onclick="loadWalletHistory(true)">↻ Refresh</button>
+            </div>
+            <div id="walletHistoryList"><div class="empty-state">Open to load wallet history.</div></div>
+        </div>
+    </div>
+</div>
 <div class="team-screen" id="teamScreen">
     <div class="team-header">
         <button class="back-btn" onclick="closeTeamScreen()">← Back</button>
-        <strong style="color:var(--gold)">👥 MY TEAM (UNLIMITED)</strong>
+        <strong style="color:var(--gold)">👥 MY TEAM</strong>
         <button class="back-btn" onclick="loadMyTeam(true)">↻ Refresh</button>
     </div>
     <div class="team-body">
         <div class="team-stats">
             <div class="team-stat"><span>Total Team</span><strong id="teamTotal">0</strong></div>
-            <div class="team-stat"><span>Levels</span><strong id="teamLevels">0</strong></div>
+            <div class="team-stat"><span>Levels (1-30)</span><strong id="teamLevels">0</strong></div>
             <div class="team-stat"><span>Verified</span><strong id="teamVerified">0</strong></div>
         </div>
         <input type="search" id="teamSearchInput" class="team-search" placeholder="Search by Telegram ID, Username, Name, Date or Level..." oninput="searchTeamMembers()">
@@ -663,6 +1329,9 @@ button{font-family:inherit;cursor:pointer}
     <div class="nav-item" onclick="switchTab('friends',this)"><span class="nav-icon">👥</span><span>Friends</span></div>
     <div class="nav-item" onclick="switchTab('profile',this)"><span class="nav-icon">👤</span><span>Profile</span></div>
 </nav>
+<script>/* qrcodejs 1.0.0 (MIT) — embedded for offline QR generation */
+var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this.parsedData=[];for(var b=[],d=0,e=this.data.length;e>d;d++){var f=this.data.charCodeAt(d);f>65536?(b[0]=240|(1835008&f)>>>18,b[1]=128|(258048&f)>>>12,b[2]=128|(4032&f)>>>6,b[3]=128|63&f):f>2048?(b[0]=224|(61440&f)>>>12,b[1]=128|(4032&f)>>>6,b[2]=128|63&f):f>128?(b[0]=192|(1984&f)>>>6,b[1]=128|63&f):b[0]=f,this.parsedData=this.parsedData.concat(b)}this.parsedData.length!=this.data.length&&(this.parsedData.unshift(191),this.parsedData.unshift(187),this.parsedData.unshift(239))}function b(a,b){this.typeNumber=a,this.errorCorrectLevel=b,this.modules=null,this.moduleCount=0,this.dataCache=null,this.dataList=[]}function i(a,b){if(void 0==a.length)throw new Error(a.length+"/"+b);for(var c=0;c<a.length&&0==a[c];)c++;this.num=new Array(a.length-c+b);for(var d=0;d<a.length-c;d++)this.num[d]=a[d+c]}function j(a,b){this.totalCount=a,this.dataCount=b}function k(){this.buffer=[],this.length=0}function m(){return"undefined"!=typeof CanvasRenderingContext2D}function n(){var a=!1,b=navigator.userAgent;return/android/i.test(b)&&(a=!0,aMat=b.toString().match(/android ([0-9]\.[0-9])/i),aMat&&aMat[1]&&(a=parseFloat(aMat[1]))),a}function r(a,b){for(var c=1,e=s(a),f=0,g=l.length;g>=f;f++){var h=0;switch(b){case d.L:h=l[f][0];break;case d.M:h=l[f][1];break;case d.Q:h=l[f][2];break;case d.H:h=l[f][3]}if(h>=e)break;c++}if(c>l.length)throw new Error("Too long data");return c}function s(a){var b=encodeURI(a).toString().replace(/\%[0-9a-fA-F]{2}/g,"a");return b.length+(b.length!=a?3:0)}a.prototype={getLength:function(){return this.parsedData.length},write:function(a){for(var b=0,c=this.parsedData.length;c>b;b++)a.put(this.parsedData[b],8)}},b.prototype={addData:function(b){var c=new a(b);this.dataList.push(c),this.dataCache=null},isDark:function(a,b){if(0>a||this.moduleCount<=a||0>b||this.moduleCount<=b)throw new Error(a+","+b);return this.modules[a][b]},getModuleCount:function(){return this.moduleCount},make:function(){this.makeImpl(!1,this.getBestMaskPattern())},makeImpl:function(a,c){this.moduleCount=4*this.typeNumber+17,this.modules=new Array(this.moduleCount);for(var d=0;d<this.moduleCount;d++){this.modules[d]=new Array(this.moduleCount);for(var e=0;e<this.moduleCount;e++)this.modules[d][e]=null}this.setupPositionProbePattern(0,0),this.setupPositionProbePattern(this.moduleCount-7,0),this.setupPositionProbePattern(0,this.moduleCount-7),this.setupPositionAdjustPattern(),this.setupTimingPattern(),this.setupTypeInfo(a,c),this.typeNumber>=7&&this.setupTypeNumber(a),null==this.dataCache&&(this.dataCache=b.createData(this.typeNumber,this.errorCorrectLevel,this.dataList)),this.mapData(this.dataCache,c)},setupPositionProbePattern:function(a,b){for(var c=-1;7>=c;c++)if(!(-1>=a+c||this.moduleCount<=a+c))for(var d=-1;7>=d;d++)-1>=b+d||this.moduleCount<=b+d||(this.modules[a+c][b+d]=c>=0&&6>=c&&(0==d||6==d)||d>=0&&6>=d&&(0==c||6==c)||c>=2&&4>=c&&d>=2&&4>=d?!0:!1)},getBestMaskPattern:function(){for(var a=0,b=0,c=0;8>c;c++){this.makeImpl(!0,c);var d=f.getLostPoint(this);(0==c||a>d)&&(a=d,b=c)}return b},createMovieClip:function(a,b,c){var d=a.createEmptyMovieClip(b,c),e=1;this.make();for(var f=0;f<this.modules.length;f++)for(var g=f*e,h=0;h<this.modules[f].length;h++){var i=h*e,j=this.modules[f][h];j&&(d.beginFill(0,100),d.moveTo(i,g),d.lineTo(i+e,g),d.lineTo(i+e,g+e),d.lineTo(i,g+e),d.endFill())}return d},setupTimingPattern:function(){for(var a=8;a<this.moduleCount-8;a++)null==this.modules[a][6]&&(this.modules[a][6]=0==a%2);for(var b=8;b<this.moduleCount-8;b++)null==this.modules[6][b]&&(this.modules[6][b]=0==b%2)},setupPositionAdjustPattern:function(){for(var a=f.getPatternPosition(this.typeNumber),b=0;b<a.length;b++)for(var c=0;c<a.length;c++){var d=a[b],e=a[c];if(null==this.modules[d][e])for(var g=-2;2>=g;g++)for(var h=-2;2>=h;h++)this.modules[d+g][e+h]=-2==g||2==g||-2==h||2==h||0==g&&0==h?!0:!1}},setupTypeNumber:function(a){for(var b=f.getBCHTypeNumber(this.typeNumber),c=0;18>c;c++){var d=!a&&1==(1&b>>c);this.modules[Math.floor(c/3)][c%3+this.moduleCount-8-3]=d}for(var c=0;18>c;c++){var d=!a&&1==(1&b>>c);this.modules[c%3+this.moduleCount-8-3][Math.floor(c/3)]=d}},setupTypeInfo:function(a,b){for(var c=this.errorCorrectLevel<<3|b,d=f.getBCHTypeInfo(c),e=0;15>e;e++){var g=!a&&1==(1&d>>e);6>e?this.modules[e][8]=g:8>e?this.modules[e+1][8]=g:this.modules[this.moduleCount-15+e][8]=g}for(var e=0;15>e;e++){var g=!a&&1==(1&d>>e);8>e?this.modules[8][this.moduleCount-e-1]=g:9>e?this.modules[8][15-e-1+1]=g:this.modules[8][15-e-1]=g}this.modules[this.moduleCount-8][8]=!a},mapData:function(a,b){for(var c=-1,d=this.moduleCount-1,e=7,g=0,h=this.moduleCount-1;h>0;h-=2)for(6==h&&h--;;){for(var i=0;2>i;i++)if(null==this.modules[d][h-i]){var j=!1;g<a.length&&(j=1==(1&a[g]>>>e));var k=f.getMask(b,d,h-i);k&&(j=!j),this.modules[d][h-i]=j,e--,-1==e&&(g++,e=7)}if(d+=c,0>d||this.moduleCount<=d){d-=c,c=-c;break}}}},b.PAD0=236,b.PAD1=17,b.createData=function(a,c,d){for(var e=j.getRSBlocks(a,c),g=new k,h=0;h<d.length;h++){var i=d[h];g.put(i.mode,4),g.put(i.getLength(),f.getLengthInBits(i.mode,a)),i.write(g)}for(var l=0,h=0;h<e.length;h++)l+=e[h].dataCount;if(g.getLengthInBits()>8*l)throw new Error("code length overflow. ("+g.getLengthInBits()+">"+8*l+")");for(g.getLengthInBits()+4<=8*l&&g.put(0,4);0!=g.getLengthInBits()%8;)g.putBit(!1);for(;;){if(g.getLengthInBits()>=8*l)break;if(g.put(b.PAD0,8),g.getLengthInBits()>=8*l)break;g.put(b.PAD1,8)}return b.createBytes(g,e)},b.createBytes=function(a,b){for(var c=0,d=0,e=0,g=new Array(b.length),h=new Array(b.length),j=0;j<b.length;j++){var k=b[j].dataCount,l=b[j].totalCount-k;d=Math.max(d,k),e=Math.max(e,l),g[j]=new Array(k);for(var m=0;m<g[j].length;m++)g[j][m]=255&a.buffer[m+c];c+=k;var n=f.getErrorCorrectPolynomial(l),o=new i(g[j],n.getLength()-1),p=o.mod(n);h[j]=new Array(n.getLength()-1);for(var m=0;m<h[j].length;m++){var q=m+p.getLength()-h[j].length;h[j][m]=q>=0?p.get(q):0}}for(var r=0,m=0;m<b.length;m++)r+=b[m].totalCount;for(var s=new Array(r),t=0,m=0;d>m;m++)for(var j=0;j<b.length;j++)m<g[j].length&&(s[t++]=g[j][m]);for(var m=0;e>m;m++)for(var j=0;j<b.length;j++)m<h[j].length&&(s[t++]=h[j][m]);return s};for(var c={MODE_NUMBER:1,MODE_ALPHA_NUM:2,MODE_8BIT_BYTE:4,MODE_KANJI:8},d={L:1,M:0,Q:3,H:2},e={PATTERN000:0,PATTERN001:1,PATTERN010:2,PATTERN011:3,PATTERN100:4,PATTERN101:5,PATTERN110:6,PATTERN111:7},f={PATTERN_POSITION_TABLE:[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],G15:1335,G18:7973,G15_MASK:21522,getBCHTypeInfo:function(a){for(var b=a<<10;f.getBCHDigit(b)-f.getBCHDigit(f.G15)>=0;)b^=f.G15<<f.getBCHDigit(b)-f.getBCHDigit(f.G15);return(a<<10|b)^f.G15_MASK},getBCHTypeNumber:function(a){for(var b=a<<12;f.getBCHDigit(b)-f.getBCHDigit(f.G18)>=0;)b^=f.G18<<f.getBCHDigit(b)-f.getBCHDigit(f.G18);return a<<12|b},getBCHDigit:function(a){for(var b=0;0!=a;)b++,a>>>=1;return b},getPatternPosition:function(a){return f.PATTERN_POSITION_TABLE[a-1]},getMask:function(a,b,c){switch(a){case e.PATTERN000:return 0==(b+c)%2;case e.PATTERN001:return 0==b%2;case e.PATTERN010:return 0==c%3;case e.PATTERN011:return 0==(b+c)%3;case e.PATTERN100:return 0==(Math.floor(b/2)+Math.floor(c/3))%2;case e.PATTERN101:return 0==b*c%2+b*c%3;case e.PATTERN110:return 0==(b*c%2+b*c%3)%2;case e.PATTERN111:return 0==(b*c%3+(b+c)%2)%2;default:throw new Error("bad maskPattern:"+a)}},getErrorCorrectPolynomial:function(a){for(var b=new i([1],0),c=0;a>c;c++)b=b.multiply(new i([1,g.gexp(c)],0));return b},getLengthInBits:function(a,b){if(b>=1&&10>b)switch(a){case c.MODE_NUMBER:return 10;case c.MODE_ALPHA_NUM:return 9;case c.MODE_8BIT_BYTE:return 8;case c.MODE_KANJI:return 8;default:throw new Error("mode:"+a)}else if(27>b)switch(a){case c.MODE_NUMBER:return 12;case c.MODE_ALPHA_NUM:return 11;case c.MODE_8BIT_BYTE:return 16;case c.MODE_KANJI:return 10;default:throw new Error("mode:"+a)}else{if(!(41>b))throw new Error("type:"+b);switch(a){case c.MODE_NUMBER:return 14;case c.MODE_ALPHA_NUM:return 13;case c.MODE_8BIT_BYTE:return 16;case c.MODE_KANJI:return 12;default:throw new Error("mode:"+a)}}},getLostPoint:function(a){for(var b=a.getModuleCount(),c=0,d=0;b>d;d++)for(var e=0;b>e;e++){for(var f=0,g=a.isDark(d,e),h=-1;1>=h;h++)if(!(0>d+h||d+h>=b))for(var i=-1;1>=i;i++)0>e+i||e+i>=b||(0!=h||0!=i)&&g==a.isDark(d+h,e+i)&&f++;f>5&&(c+=3+f-5)}for(var d=0;b-1>d;d++)for(var e=0;b-1>e;e++){var j=0;a.isDark(d,e)&&j++,a.isDark(d+1,e)&&j++,a.isDark(d,e+1)&&j++,a.isDark(d+1,e+1)&&j++,(0==j||4==j)&&(c+=3)}for(var d=0;b>d;d++)for(var e=0;b-6>e;e++)a.isDark(d,e)&&!a.isDark(d,e+1)&&a.isDark(d,e+2)&&a.isDark(d,e+3)&&a.isDark(d,e+4)&&!a.isDark(d,e+5)&&a.isDark(d,e+6)&&(c+=40);for(var e=0;b>e;e++)for(var d=0;b-6>d;d++)a.isDark(d,e)&&!a.isDark(d+1,e)&&a.isDark(d+2,e)&&a.isDark(d+3,e)&&a.isDark(d+4,e)&&!a.isDark(d+5,e)&&a.isDark(d+6,e)&&(c+=40);for(var k=0,e=0;b>e;e++)for(var d=0;b>d;d++)a.isDark(d,e)&&k++;var l=Math.abs(100*k/b/b-50)/5;return c+=10*l}},g={glog:function(a){if(1>a)throw new Error("glog("+a+")");return g.LOG_TABLE[a]},gexp:function(a){for(;0>a;)a+=255;for(;a>=256;)a-=255;return g.EXP_TABLE[a]},EXP_TABLE:new Array(256),LOG_TABLE:new Array(256)},h=0;8>h;h++)g.EXP_TABLE[h]=1<<h;for(var h=8;256>h;h++)g.EXP_TABLE[h]=g.EXP_TABLE[h-4]^g.EXP_TABLE[h-5]^g.EXP_TABLE[h-6]^g.EXP_TABLE[h-8];for(var h=0;255>h;h++)g.LOG_TABLE[g.EXP_TABLE[h]]=h;i.prototype={get:function(a){return this.num[a]},getLength:function(){return this.num.length},multiply:function(a){for(var b=new Array(this.getLength()+a.getLength()-1),c=0;c<this.getLength();c++)for(var d=0;d<a.getLength();d++)b[c+d]^=g.gexp(g.glog(this.get(c))+g.glog(a.get(d)));return new i(b,0)},mod:function(a){if(this.getLength()-a.getLength()<0)return this;for(var b=g.glog(this.get(0))-g.glog(a.get(0)),c=new Array(this.getLength()),d=0;d<this.getLength();d++)c[d]=this.get(d);for(var d=0;d<a.getLength();d++)c[d]^=g.gexp(g.glog(a.get(d))+b);return new i(c,0).mod(a)}},j.RS_BLOCK_TABLE=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],j.getRSBlocks=function(a,b){var c=j.getRsBlockTable(a,b);if(void 0==c)throw new Error("bad rs block @ typeNumber:"+a+"/errorCorrectLevel:"+b);for(var d=c.length/3,e=[],f=0;d>f;f++)for(var g=c[3*f+0],h=c[3*f+1],i=c[3*f+2],k=0;g>k;k++)e.push(new j(h,i));return e},j.getRsBlockTable=function(a,b){switch(b){case d.L:return j.RS_BLOCK_TABLE[4*(a-1)+0];case d.M:return j.RS_BLOCK_TABLE[4*(a-1)+1];case d.Q:return j.RS_BLOCK_TABLE[4*(a-1)+2];case d.H:return j.RS_BLOCK_TABLE[4*(a-1)+3];default:return void 0}},k.prototype={get:function(a){var b=Math.floor(a/8);return 1==(1&this.buffer[b]>>>7-a%8)},put:function(a,b){for(var c=0;b>c;c++)this.putBit(1==(1&a>>>b-c-1))},getLengthInBits:function(){return this.length},putBit:function(a){var b=Math.floor(this.length/8);this.buffer.length<=b&&this.buffer.push(0),a&&(this.buffer[b]|=128>>>this.length%8),this.length++}};var l=[[17,14,11,7],[32,26,20,14],[53,42,32,24],[78,62,46,34],[106,84,60,44],[134,106,74,58],[154,122,86,64],[192,152,108,84],[230,180,130,98],[271,213,151,119],[321,251,177,137],[367,287,203,155],[425,331,241,177],[458,362,258,194],[520,412,292,220],[586,450,322,250],[644,504,364,280],[718,560,394,310],[792,624,442,338],[858,666,482,382],[929,711,509,403],[1003,779,565,439],[1091,857,611,461],[1171,911,661,511],[1273,997,715,535],[1367,1059,751,593],[1465,1125,805,625],[1528,1190,868,658],[1628,1264,908,698],[1732,1370,982,742],[1840,1452,1030,790],[1952,1538,1112,842],[2068,1628,1168,898],[2188,1722,1228,958],[2303,1809,1283,983],[2431,1911,1351,1051],[2563,1989,1423,1093],[2699,2099,1499,1139],[2809,2213,1579,1219],[2953,2331,1663,1273]],o=function(){var a=function(a,b){this._el=a,this._htOption=b};return a.prototype.draw=function(a){function g(a,b){var c=document.createElementNS("http://www.w3.org/2000/svg",a);for(var d in b)b.hasOwnProperty(d)&&c.setAttribute(d,b[d]);return c}var b=this._htOption,c=this._el,d=a.getModuleCount();Math.floor(b.width/d),Math.floor(b.height/d),this.clear();var h=g("svg",{viewBox:"0 0 "+String(d)+" "+String(d),width:"100%",height:"100%",fill:b.colorLight});h.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:xlink","http://www.w3.org/1999/xlink"),c.appendChild(h),h.appendChild(g("rect",{fill:b.colorDark,width:"1",height:"1",id:"template"}));for(var i=0;d>i;i++)for(var j=0;d>j;j++)if(a.isDark(i,j)){var k=g("use",{x:String(i),y:String(j)});k.setAttributeNS("http://www.w3.org/1999/xlink","href","#template"),h.appendChild(k)}},a.prototype.clear=function(){for(;this._el.hasChildNodes();)this._el.removeChild(this._el.lastChild)},a}(),p="svg"===document.documentElement.tagName.toLowerCase(),q=p?o:m()?function(){function a(){this._elImage.src=this._elCanvas.toDataURL("image/png"),this._elImage.style.display="block",this._elCanvas.style.display="none"}function d(a,b){var c=this;if(c._fFail=b,c._fSuccess=a,null===c._bSupportDataURI){var d=document.createElement("img"),e=function(){c._bSupportDataURI=!1,c._fFail&&_fFail.call(c)},f=function(){c._bSupportDataURI=!0,c._fSuccess&&c._fSuccess.call(c)};return d.onabort=e,d.onerror=e,d.onload=f,d.src="data:image/gif;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==",void 0}c._bSupportDataURI===!0&&c._fSuccess?c._fSuccess.call(c):c._bSupportDataURI===!1&&c._fFail&&c._fFail.call(c)}if(this._android&&this._android<=2.1){var b=1/window.devicePixelRatio,c=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(a,d,e,f,g,h,i,j){if("nodeName"in a&&/img/i.test(a.nodeName))for(var l=arguments.length-1;l>=1;l--)arguments[l]=arguments[l]*b;else"undefined"==typeof j&&(arguments[1]*=b,arguments[2]*=b,arguments[3]*=b,arguments[4]*=b);c.apply(this,arguments)}}var e=function(a,b){this._bIsPainted=!1,this._android=n(),this._htOption=b,this._elCanvas=document.createElement("canvas"),this._elCanvas.width=b.width,this._elCanvas.height=b.height,a.appendChild(this._elCanvas),this._el=a,this._oContext=this._elCanvas.getContext("2d"),this._bIsPainted=!1,this._elImage=document.createElement("img"),this._elImage.style.display="none",this._el.appendChild(this._elImage),this._bSupportDataURI=null};return e.prototype.draw=function(a){var b=this._elImage,c=this._oContext,d=this._htOption,e=a.getModuleCount(),f=d.width/e,g=d.height/e,h=Math.round(f),i=Math.round(g);b.style.display="none",this.clear();for(var j=0;e>j;j++)for(var k=0;e>k;k++){var l=a.isDark(j,k),m=k*f,n=j*g;c.strokeStyle=l?d.colorDark:d.colorLight,c.lineWidth=1,c.fillStyle=l?d.colorDark:d.colorLight,c.fillRect(m,n,f,g),c.strokeRect(Math.floor(m)+.5,Math.floor(n)+.5,h,i),c.strokeRect(Math.ceil(m)-.5,Math.ceil(n)-.5,h,i)}this._bIsPainted=!0},e.prototype.makeImage=function(){this._bIsPainted&&d.call(this,a)},e.prototype.isPainted=function(){return this._bIsPainted},e.prototype.clear=function(){this._oContext.clearRect(0,0,this._elCanvas.width,this._elCanvas.height),this._bIsPainted=!1},e.prototype.round=function(a){return a?Math.floor(1e3*a)/1e3:a},e}():function(){var a=function(a,b){this._el=a,this._htOption=b};return a.prototype.draw=function(a){for(var b=this._htOption,c=this._el,d=a.getModuleCount(),e=Math.floor(b.width/d),f=Math.floor(b.height/d),g=['<table style="border:0;border-collapse:collapse;">'],h=0;d>h;h++){g.push("<tr>");for(var i=0;d>i;i++)g.push('<td style="border:0;border-collapse:collapse;padding:0;margin:0;width:'+e+"px;height:"+f+"px;background-color:"+(a.isDark(h,i)?b.colorDark:b.colorLight)+';"></td>');g.push("</tr>")}g.push("</table>"),c.innerHTML=g.join("");var j=c.childNodes[0],k=(b.width-j.offsetWidth)/2,l=(b.height-j.offsetHeight)/2;k>0&&l>0&&(j.style.margin=l+"px "+k+"px")},a.prototype.clear=function(){this._el.innerHTML=""},a}();QRCode=function(a,b){if(this._htOption={width:256,height:256,typeNumber:4,colorDark:"#000000",colorLight:"#ffffff",correctLevel:d.H},"string"==typeof b&&(b={text:b}),b)for(var c in b)this._htOption[c]=b[c];"string"==typeof a&&(a=document.getElementById(a)),this._android=n(),this._el=a,this._oQRCode=null,this._oDrawing=new q(this._el,this._htOption),this._htOption.text&&this.makeCode(this._htOption.text)},QRCode.prototype.makeCode=function(a){this._oQRCode=new b(r(a,this._htOption.correctLevel),this._htOption.correctLevel),this._oQRCode.addData(a),this._oQRCode.make(),this._el.title=a,this._oDrawing.draw(this._oQRCode),this.makeImage()},QRCode.prototype.makeImage=function(){"function"==typeof this._oDrawing.makeImage&&(!this._android||this._android>=3)&&this._oDrawing.makeImage()},QRCode.prototype.clear=function(){this._oDrawing.clear()},QRCode.CorrectLevel=d}();
+</script>
 <script>
 "use strict";
 
@@ -906,10 +1575,23 @@ let latestTasksSnapshot = null;
 let activeTabName = "mine";
 
 let leaderboardMode = "token";
-let leaderboardRawDocs = Array.isArray(readCache("lb_docs", null)) ? readCache("lb_docs", []) : [];
-let lastLeaderboardFetchMs = Number(readCache("lb_fetched_at", 0) || 0);
+let leaderboardDocsByMode = {
+    token: Array.isArray(readCache("lb51_docs_token", null)) ? readCache("lb51_docs_token", []) : [],
+    referral: Array.isArray(readCache("lb51_docs_referral", null)) ? readCache("lb51_docs_referral", []) : [],
+    team: Array.isArray(readCache("lb51_docs_team", null)) ? readCache("lb51_docs_team", []) : []
+};
+let myExactRankByMode = readCache("lb_my_rank_v2", {
+    token: { rankText: "#--", metricText: "" },
+    referral: { rankText: "#--", metricText: "" },
+    team: { rankText: "#--", metricText: "" }
+});
+let leaderboardFetchedAtByMode = {
+    token: Number(readCache("lb51_fetched_token", 0) || 0),
+    referral: Number(readCache("lb51_fetched_referral", 0) || 0),
+    team: Number(readCache("lb51_fetched_team", 0) || 0)
+};
 let leaderboardFetching = false;
-const LEADERBOARD_CACHE_TTL_MS = 5 * 60 * 1000;
+const LEADERBOARD_CACHE_TTL_MS = 20 * 60 * 1000;
 
 const cachedSettings = readCache("settings_cfg", null);
 if (cachedSettings && typeof cachedSettings === "object") {
@@ -2620,6 +3302,11 @@ try {
         }
         loadTasks();
         loadReferralStats();
+        const lastTeamSync = Number(readCache("teamSyncAt", 0) || 0);
+        if (Date.now() - lastTeamSync > 6 * 60 * 60 * 1000) {
+            writeCache("teamSyncAt", Date.now());
+            setTimeout(() => { if (!isBanned) loadMyTeam(false); }, 1600);
+        }
     }, 30);
 } catch (e) {
     console.error("User load error:", e);
@@ -3181,7 +3868,7 @@ document.addEventListener("visibilitychange", () => {
 if (!document.hidden && activeTabName === "tasks") renderTasksList();
 });
 
-/* ================= LEADERBOARD (UNLIMITED, CACHED ON-DEMAND) ================= */
+/* ================= LEADERBOARD (TOP 50, VERIFIED REF/TEAM ONLY) ================= */
 function setLeaderboardMode(mode) {
 leaderboardMode = mode;
 
@@ -3193,50 +3880,63 @@ btnToken?.classList.toggle("active", mode === "token");
 btnRef?.classList.toggle("active", mode === "referral");
 btnTeam?.classList.toggle("active", mode === "team");
 
-renderLeaderboardRows();
+const rows = leaderboardDocsByMode[mode] || [];
+if (rows.length > 0) {
+    renderLeaderboardRows(mode);
+} else {
+    loadLeaderboard(false);
+}
 }
 
-function computeAllUsersTeamCounts(usersList) {
-const childrenMap = new Map();
-usersList.forEach(u => {
-    const up = String(u.referredBy || "").trim();
-    if (!up) return;
-    if (!childrenMap.has(up)) childrenMap.set(up, []);
-    childrenMap.get(up).push(u.id);
-});
+function getMetricDisplayForMode(mode, item) {
+if (mode === "referral") {
+    const refs = Number(item.verifiedRefs || item.referralCount || 0);
+    return `${refs} Verified Refs`;
+}
+if (mode === "team") {
+    const teamCnt = Number(item.verifiedTeamCount || 0);
+    return `${teamCnt} Verified Team`;
+}
+const bal = Number(item.balance || 0);
+return `${formatMtr(bal, 2)} MTR`;
+}
 
-const directVerifiedMap = new Map();
-usersList.forEach(u => {
-    const up = String(u.referredBy || "").trim();
-    if (!up) return;
-    if (u.verified === true) {
-        directVerifiedMap.set(up, (directVerifiedMap.get(up) || 0) + 1);
-    }
-});
-
-const totalTeamMap = new Map();
-usersList.forEach(u => {
-    let count = 0;
-    const queue = [...(childrenMap.get(u.id) || [])];
-    const visited = new Set([u.id]);
-
-    while (queue.length > 0) {
-        const curr = queue.shift();
-        if (visited.has(curr)) continue;
-        visited.add(curr);
-        count++;
-        const nextKids = childrenMap.get(curr) || [];
-        for (const k of nextKids) {
-            if (!visited.has(k)) queue.push(k);
+async function computeMyExactRankAboveCount(mode) {
+try {
+    if (mode === "token") {
+        const myBal = Number(totalBalance || 0);
+        if (typeof db.collection("users").where("balance", ">", myBal).count === "function") {
+            const countSnap = await db.collection("users")
+                .where("balance", ">", myBal)
+                .count()
+                .get();
+            const aboveCount = Number(countSnap.data().count || 0);
+            return {
+                rankText: "#" + (aboveCount + 1),
+                metricText: `${formatMtr(myBal, 2)} MTR`
+            };
         }
     }
-    totalTeamMap.set(u.id, count);
-});
-
-return { directVerifiedMap, totalTeamMap };
+} catch (e) {
+    console.warn("Count query fallback:", e);
 }
 
-function renderLeaderboardRows() {
+const cached = myExactRankByMode[mode];
+if (cached && cached.rankText && cached.rankText !== "#--") {
+    return cached;
+}
+
+if (mode === "referral") {
+    return { rankText: "#50+", metricText: `${Number(currentVerifiedReferrals || 0)} Verified Refs` };
+}
+if (mode === "team") {
+    const myTeamCnt = Array.isArray(allTeamMembers) && teamLoaded ? allTeamMembers.filter(m => m.verified).length : 0;
+    return { rankText: "#50+", metricText: `${myTeamCnt} Verified Team` };
+}
+return { rankText: "#50+", metricText: `${formatMtr(totalBalance, 2)} MTR` };
+}
+
+function renderLeaderboardRows(mode = leaderboardMode) {
 const container = document.getElementById("liveLeaderboardList");
 const rankLabelEl = document.getElementById("myRankLabel");
 const myRankEl = document.getElementById("myRank");
@@ -3245,10 +3945,23 @@ if (!container) return;
 
 container.replaceChildren();
 
-if (!leaderboardRawDocs.length) {
-    if (rankLabelEl) rankLabelEl.textContent = "Your Global Position";
-    if (myRankEl) myRankEl.textContent = "#--";
-    if (myRankValEl) myRankValEl.textContent = "0.00 MTR";
+const rawTopDocs = Array.isArray(leaderboardDocsByMode[mode]) ? leaderboardDocsByMode[mode] : [];
+const topDocs = mode === "referral"
+    ? rawTopDocs.filter(u => Number(u.verifiedRefs || 0) > 0)
+    : mode === "team"
+        ? rawTopDocs.filter(u => Number(u.verifiedTeamCount || 0) > 0)
+        : rawTopDocs;
+
+if (rankLabelEl) {
+    rankLabelEl.textContent =
+        mode === "referral" ? "Your Referral Leader Rank" :
+        mode === "team" ? "Your Verified Team Leader Rank" :
+        "Your Token Leader Rank";
+}
+
+if (!topDocs.length) {
+    if (myRankEl) myRankEl.textContent = myExactRankByMode[mode]?.rankText || "#--";
+    if (myRankValEl) myRankValEl.textContent = myExactRankByMode[mode]?.metricText || (formatMtr(totalBalance, 2) + " MTR");
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.textContent = "No leaderboard data available yet.";
@@ -3256,93 +3969,45 @@ if (!leaderboardRawDocs.length) {
     return;
 }
 
-const { directVerifiedMap, totalTeamMap } = computeAllUsersTeamCounts(leaderboardRawDocs);
+let foundInTop = false;
+let myTopRankText = "";
+let myTopMetricText = "";
 
-const enriched = leaderboardRawDocs.map(u => {
-    const balanceVal = Number(u.balance || 0);
-    const verifiedRefsVal = Number(directVerifiedMap.get(u.id) || 0);
-    const totalTeamVal = Number(totalTeamMap.get(u.id) || 0);
+const activeRows = topDocs.slice(0, 50).map((item, index) => {
+    const rankNum = index + 1;
+    const isMe = item.id === userId;
+    const metricDisplay = getMetricDisplayForMode(mode, item);
+    if (isMe) {
+        foundInTop = true;
+        myTopRankText = "#" + rankNum;
+        myTopMetricText = metricDisplay;
+    }
     return {
-        ...u,
-        balanceVal,
-        verifiedRefsVal,
-        totalTeamVal
+        ...item,
+        rankNumber: rankNum,
+        isMe,
+        metricDisplay
     };
 });
 
-if (leaderboardMode === "referral") {
-    if (rankLabelEl) rankLabelEl.textContent = "Your Referral Leader Rank";
-    enriched.sort((a, b) => (b.verifiedRefsVal - a.verifiedRefsVal) || (b.totalTeamVal - a.totalTeamVal) || (b.balanceVal - a.balanceVal));
-} else if (leaderboardMode === "team") {
-    if (rankLabelEl) rankLabelEl.textContent = "Your Total Team Leader Rank";
-    enriched.sort((a, b) => (b.totalTeamVal - a.totalTeamVal) || (b.verifiedRefsVal - a.verifiedRefsVal) || (b.balanceVal - a.balanceVal));
+if (foundInTop) {
+    if (myRankEl) myRankEl.textContent = myTopRankText;
+    if (myRankValEl) myRankValEl.textContent = myTopMetricText;
 } else {
-    if (rankLabelEl) rankLabelEl.textContent = "Your Token Leader Rank";
-    enriched.sort((a, b) => b.balanceVal - a.balanceVal);
-}
-
-let rank = 1;
-let myRankText = "#--";
-let myMetricText = "";
-const activeRows = [];
-
-enriched.forEach(item => {
-    const isMe = item.id === userId;
-
-    let metricDisplay = "";
-    let hasActivity = false;
-
-    if (leaderboardMode === "referral") {
-        hasActivity = item.verifiedRefsVal > 0;
-        metricDisplay = `${item.verifiedRefsVal} Verified Refs`;
-    } else if (leaderboardMode === "team") {
-        hasActivity = item.totalTeamVal > 0;
-        metricDisplay = `${item.totalTeamVal} Team Members`;
-    } else {
-        hasActivity = item.balanceVal > 0;
-        metricDisplay = `${formatMtr(item.balanceVal, 2)} MTR`;
+    const fallbackRank = myExactRankByMode[mode];
+    if (myRankEl) myRankEl.textContent = fallbackRank?.rankText || "#50+";
+    if (myRankValEl) {
+        if (fallbackRank?.metricText) {
+            myRankValEl.textContent = fallbackRank.metricText;
+        } else if (mode === "referral") {
+            myRankValEl.textContent = `${Number(currentVerifiedReferrals || 0)} Verified Refs`;
+        } else if (mode === "team") {
+            const myTeamCnt = Array.isArray(allTeamMembers) && teamLoaded ? allTeamMembers.filter(m => m.verified).length : 0;
+            myRankValEl.textContent = `${myTeamCnt} Verified Team`;
+        } else {
+            myRankValEl.textContent = formatMtr(totalBalance, 2) + " MTR";
+        }
     }
-
-    if (!hasActivity && !isMe) return;
-
-    if (isMe) {
-        myRankText = "#" + rank;
-        myMetricText = metricDisplay;
-    }
-
-    activeRows.push({
-        ...item,
-        rankNumber: rank,
-        isMe,
-        metricDisplay
-    });
-    rank++;
-});
-
-if (myRankEl) myRankEl.textContent = myRankText;
-if (myRankValEl) {
-    if (myMetricText) {
-        myRankValEl.textContent = myMetricText;
-    } else if (leaderboardMode === "referral") {
-        myRankValEl.textContent = "0 Verified Refs";
-    } else if (leaderboardMode === "team") {
-        myRankValEl.textContent = "0 Team Members";
-    } else {
-        myRankValEl.textContent = formatMtr(totalBalance, 2) + " MTR";
-    }
-}
-
-if (!activeRows.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-state";
-    empty.textContent =
-        leaderboardMode === "referral"
-            ? "No verified referral leaders yet."
-            : leaderboardMode === "team"
-                ? "No team leaders yet."
-                : "No active miners on leaderboard yet.";
-    container.append(empty);
-    return;
 }
 
 const topThree = activeRows.slice(0, 3);
@@ -3424,13 +4089,16 @@ restRows.forEach(entry => {
 }
 
 async function loadLeaderboard(forceRefresh = false) {
+const mode = leaderboardMode;
 const container = document.getElementById("liveLeaderboardList");
 const refreshBtn = document.getElementById("refreshLeaderboardBtn");
 const now = Date.now();
-const isCacheFresh = leaderboardRawDocs.length > 0 && (now - lastLeaderboardFetchMs) < LEADERBOARD_CACHE_TTL_MS;
+const cachedList = leaderboardDocsByMode[mode] || [];
+const lastFetched = leaderboardFetchedAtByMode[mode] || 0;
+const isCacheFresh = cachedList.length > 0 && (now - lastFetched) < LEADERBOARD_CACHE_TTL_MS;
 
-if (leaderboardRawDocs.length > 0) {
-    renderLeaderboardRows();
+if (cachedList.length > 0) {
+    renderLeaderboardRows(mode);
 }
 
 if (leaderboardFetching) return;
@@ -3438,36 +4106,111 @@ if (!forceRefresh && isCacheFresh) return;
 
 leaderboardFetching = true;
 if (refreshBtn) refreshBtn.disabled = true;
-if (container && !leaderboardRawDocs.length) {
-    container.innerHTML = '<div class="empty-state">Loading all miners...</div>';
+if (container && !cachedList.length) {
+    container.innerHTML = '<div class="empty-state">Loading Top 50 leaderboard...</div>';
 }
 
 try {
-    const snapshot = await db.collection("users").get();
-    const list = [];
-    snapshot.forEach(doc => {
-        const d = doc.data() || {};
-        if (d.banned === true) return;
-        list.push({
-            id: doc.id,
-            name: d.name || d.firstName || "Miner",
-            username: d.username || "@miner",
-            balance: Number(d.balance || 0),
-            verified: d.verified === true,
-            referredBy: d.referredBy || ""
+    let list = [];
+    let exactRankOverride = null;
+
+    if (mode === "token") {
+        const snapshot = await db.collection("users")
+            .orderBy("balance", "desc").limit(50).get();
+        snapshot.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.banned === true) return;
+            list.push({
+                id: doc.id,
+                name: d.name || d.firstName || "Miner",
+                username: d.username || "@miner",
+                balance: Number(d.balance || 0),
+                verifiedRefs: Number(d.verifiedRefs || 0),
+                verifiedTeamCount: Number(d.verifiedTeamCount || 0)
+            });
         });
-    });
-    leaderboardRawDocs = list;
-    lastLeaderboardFetchMs = Date.now();
-    writeCache("lb_docs", list);
-    writeCache("lb_fetched_at", lastLeaderboardFetchMs);
-    renderLeaderboardRows();
+    } else {
+        /* Global referral/team board computed from every user doc:
+           direct verified referrals, and verified team members in
+           levels 1-30. Unverified members never count. */
+        const snapshot = await db.collection("users").get();
+        const usersById = new Map();
+        snapshot.forEach(doc => {
+            const d = doc.data() || {};
+            usersById.set(doc.id, {
+                id: doc.id,
+                name: d.name || d.firstName || "Miner",
+                username: d.username || "@miner",
+                balance: Number(d.balance || 0),
+                verified: d.verified === true,
+                banned: d.banned === true,
+                referredBy: d.referredBy || "",
+                verifiedRefs: 0,
+                verifiedTeamCount: 0
+            });
+        });
+
+        usersById.forEach(member => {
+            if (!member.verified || member.banned || !member.referredBy) return;
+            if (mode === "referral") {
+                const parent = usersById.get(member.referredBy);
+                if (parent && !parent.banned) parent.verifiedRefs++;
+            } else {
+                let ancestorId = member.referredBy;
+                const seen = new Set([member.id]);
+                for (let level = 1; level <= 30 && ancestorId && !seen.has(ancestorId); level++) {
+                    seen.add(ancestorId);
+                    const ancestor = usersById.get(ancestorId);
+                    if (!ancestor) break;
+                    if (!ancestor.banned) ancestor.verifiedTeamCount++;
+                    ancestorId = ancestor.referredBy;
+                }
+            }
+        });
+
+        const metricOf = u => mode === "referral" ? u.verifiedRefs : u.verifiedTeamCount;
+        const ranked = Array.from(usersById.values())
+            .filter(u => !u.banned && metricOf(u) > 0)
+            .sort((a, b) => metricOf(b) - metricOf(a));
+        list = ranked.slice(0, 50);
+
+        const me = usersById.get(userId);
+        const myMetric = me ? metricOf(me) : 0;
+        const above = ranked.filter(u => metricOf(u) > myMetric).length;
+        exactRankOverride = {
+            rankText: myMetric > 0 ? "#" + (above + 1) : "#50+",
+            metricText: mode === "referral"
+                ? `${myMetric} Verified Refs`
+                : `${myMetric} Verified Team`
+        };
+    }
+
+    leaderboardDocsByMode[mode] = list;
+    leaderboardFetchedAtByMode[mode] = Date.now();
+    writeCache("lb51_docs_" + mode, list);
+    writeCache("lb51_fetched_" + mode, leaderboardFetchedAtByMode[mode]);
+
+    const inTop50 = list.some(u => u.id === userId);
+    if (!inTop50) {
+        const exactRankInfo = exactRankOverride || await computeMyExactRankAboveCount(mode);
+        myExactRankByMode[mode] = exactRankInfo;
+        writeCache("lb_my_rank_v2", myExactRankByMode);
+    } else {
+        const idx = list.findIndex(u => u.id === userId);
+        myExactRankByMode[mode] = {
+            rankText: "#" + (idx + 1),
+            metricText: getMetricDisplayForMode(mode, list[idx])
+        };
+        writeCache("lb_my_rank_v2", myExactRankByMode);
+    }
+
+    renderLeaderboardRows(mode);
     if (forceRefresh) {
         showToast("Leaderboard updated", "success");
     }
 } catch (err) {
     console.error("Leaderboard fetch error:", err);
-    if (container && !leaderboardRawDocs.length) {
+    if (container && !cachedList.length) {
         container.innerHTML = '<div class="empty-state">Unable to load leaderboard right now.</div>';
     }
 } finally {
@@ -3513,6 +4256,10 @@ snapshot.forEach(doc => {
         });
 
         const directTotal = snapshot.size;
+        if (window.__lastSyncedVerifiedRefs !== verified) {
+            window.__lastSyncedVerifiedRefs = verified;
+            db.collection("users").doc(userId).set({ verifiedRefs: verified }, { merge: true }).catch(() => {});
+        }
         writeCache("refStats", {
             directTotal,
             verified
@@ -3946,6 +4693,394 @@ try {
 }
 }
 
+
+/* ================= MTR WALLET (SEND / RECEIVE / WITHDRAW / HISTORY) ================= */
+/* Every user gets a unique, crypto-style MTR receive address.
+   It is derived deterministically from the account ID, so it never
+   changes and another user can send MTR to it from the Send tab. */
+const MTR_ADDR_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+let mtrWalletTab = "send";
+let mtrSendConfirmKey = "";
+let mtrSendBusy = false;
+let walletHistoryItems = [];
+let walletHistoryLoading = false;
+
+function mtrAddressChecksum(payload) {
+let hash = 0x811c9dc5;
+for (let i = 0; i < payload.length; i++) {
+    hash ^= payload.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+}
+let out = "";
+for (let i = 0; i < 4; i++) {
+    out += MTR_ADDR_ALPHABET[hash % 32];
+    hash = Math.floor(hash / 32) + i * 7;
+}
+return out;
+}
+
+function encodeMtrAddress(uid) {
+const bytes = new TextEncoder().encode(String(uid || ""));
+let bits = 0, value = 0, encoded = "";
+for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+        encoded += MTR_ADDR_ALPHABET[(value >>> (bits - 5)) & 31];
+        bits -= 5;
+    }
+}
+if (bits > 0) encoded += MTR_ADDR_ALPHABET[(value << (5 - bits)) & 31];
+return "MTR" + encoded + mtrAddressChecksum(encoded);
+}
+
+function decodeMtrAddress(address) {
+const clean = String(address || "").toUpperCase().replace(/[\s-]/g, "");
+if (!clean.startsWith("MTR") || clean.length < 12) return "";
+const body = clean.slice(3);
+const encoded = body.slice(0, -4);
+const checksum = body.slice(-4);
+if (!encoded || mtrAddressChecksum(encoded) !== checksum) return "";
+let bits = 0, value = 0;
+const bytes = [];
+for (const char of encoded) {
+    const idx = MTR_ADDR_ALPHABET.indexOf(char);
+    if (idx < 0) return "";
+    value = (value << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+        bytes.push((value >>> (bits - 8)) & 255);
+        bits -= 8;
+    }
+}
+try {
+    const uid = new TextDecoder().decode(new Uint8Array(bytes));
+    return uid.startsWith("UID_") ? uid : "";
+} catch (e) {
+    return "";
+}
+}
+
+function getMyMtrAddress() {
+return encodeMtrAddress(userId);
+}
+
+function shortMtrAddress(address) {
+const value = String(address || "");
+return value.length > 16 ? value.slice(0, 10) + "…" + value.slice(-6) : value;
+}
+
+function refreshWalletBalanceUI() {
+const amountEl = document.getElementById("walletBalanceAmount");
+if (amountEl) amountEl.textContent = formatMtr(totalBalance, 2);
+const sendBalEl = document.getElementById("sendAvailableBalance");
+if (sendBalEl) sendBalEl.textContent = formatMtr(totalBalance, 2) + " MTR";
+const addrEl = document.getElementById("myMtrReceiveAddress");
+if (addrEl) addrEl.textContent = getMyMtrAddress();
+}
+
+function openMtrWallet() {
+if (isBanned) return;
+const screen = document.getElementById("mtrWalletScreen");
+if (!screen) return;
+screen.classList.add("active");
+screen.scrollTop = 0;
+refreshWalletBalanceUI();
+setWalletTab(mtrWalletTab || "send");
+/* Save the public receive address on the profile for admin lookup. */
+db.collection("users").doc(userId).set({
+    mtrWalletAddress: getMyMtrAddress()
+}, { merge: true }).catch(() => {});
+}
+
+function closeMtrWallet() {
+document.getElementById("mtrWalletScreen")?.classList.remove("active");
+}
+
+function setWalletTab(tab) {
+mtrWalletTab = tab;
+["send", "receive", "withdraw", "history"].forEach(name => {
+    const btn = document.getElementById("walletTab-" + name);
+    if (btn) btn.classList.toggle("active", name === tab);
+    const panel = document.getElementById("walletPanel-" + name);
+    if (panel) panel.classList.toggle("active", name === tab);
+});
+refreshWalletBalanceUI();
+if (tab === "withdraw") {
+    const box = document.getElementById("withdrawSectionBox");
+    const closedCard = document.getElementById("withdrawClosedCard");
+    if (isWithdrawOpen) {
+        if (closedCard) closedCard.classList.remove("active");
+        if (box) box.classList.add("active");
+    } else {
+        if (box) box.classList.remove("active");
+        if (closedCard) closedCard.classList.add("active");
+    }
+}
+if (tab === "receive") renderMtrReceiveQr();
+if (tab === "history") loadWalletHistory();
+}
+
+async function copyMtrReceiveAddress() {
+await copyText(getMyMtrAddress(), "Receive address copied");
+}
+
+let mtrQrRenderedFor = "";
+function renderMtrReceiveQr() {
+const el = document.getElementById("mtrReceiveQr");
+if (!el) return;
+const address = getMyMtrAddress();
+if (mtrQrRenderedFor === address && el.childNodes.length) return;
+el.replaceChildren();
+if (typeof QRCode === "undefined") {
+    el.textContent = address;
+    return;
+}
+new QRCode(el, {
+    text: address,
+    width: 176,
+    height: 176,
+    colorDark: "#06121F",
+    colorLight: "#FFFFFF",
+    correctLevel: QRCode.CorrectLevel.H
+});
+mtrQrRenderedFor = address;
+}
+
+function resetMtrSendConfirm() {
+mtrSendConfirmKey = "";
+const btn = document.getElementById("mtrSendBtn");
+if (btn && !mtrSendBusy) btn.textContent = "SEND MTR";
+const hint = document.getElementById("mtrSendHint");
+if (hint) hint.textContent = "Minimum send: 0.01 MTR • Double-check the address before sending.";
+}
+
+async function handleMtrSend() {
+if (isBanned || mtrSendBusy) return;
+
+const addressInput = document.getElementById("sendAddressInput");
+const amountInput = document.getElementById("sendAmountInput");
+const btn = document.getElementById("mtrSendBtn");
+const hint = document.getElementById("mtrSendHint");
+const rawAddress = String(addressInput?.value || "").trim();
+const amount = Math.round(Number(amountInput?.value) * 100) / 100;
+
+if (!rawAddress) {
+    showNotice("Please paste the receiver's MTR address.", "Receiver Address Required");
+    return;
+}
+const recipientId = decodeMtrAddress(rawAddress);
+if (!recipientId) {
+    showNotice("This is not a valid MTR receive address. Please check and try again.", "Invalid Address");
+    return;
+}
+if (recipientId === userId) {
+    showNotice("You cannot send MTR to your own address.", "Self Transfer");
+    return;
+}
+if (!Number.isFinite(amount) || amount < 0.01) {
+    showNotice("Please enter an amount of at least 0.01 MTR.", "Invalid Amount");
+    return;
+}
+if (amount > totalBalance) {
+    showNotice("Insufficient MTR balance for this transfer.", "Insufficient Balance");
+    return;
+}
+
+const confirmKey = recipientId + "|" + amount;
+if (mtrSendConfirmKey !== confirmKey) {
+    /* First tap: verify the receiver exists, then ask to confirm. */
+    mtrSendBusy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "CHECKING RECEIVER…"; }
+    try {
+        const snap = await db.collection("users").doc(recipientId).get();
+        if (!snap.exists) {
+            showNotice("No MTR account was found for this address.", "Receiver Not Found");
+            resetMtrSendConfirm();
+            return;
+        }
+        const receiverName = snap.data().name || snap.data().firstName || "MTR User";
+        mtrSendConfirmKey = confirmKey;
+        if (btn) btn.textContent = `CONFIRM SEND ${formatMtr(amount, 2)} MTR`;
+        if (hint) hint.textContent = `Receiver: ${receiverName} • ${shortMtrAddress(rawAddress.toUpperCase().replace(/[\s-]/g, ""))} — tap again to confirm.`;
+    } catch (e) {
+        console.error("Receiver check error:", e);
+        showNotice("Unable to verify the receiver right now.", "Transfer Error");
+        resetMtrSendConfirm();
+    } finally {
+        mtrSendBusy = false;
+        if (btn) btn.disabled = false;
+    }
+    return;
+}
+
+/* Second tap: execute the transfer atomically. */
+mtrSendBusy = true;
+if (btn) { btn.disabled = true; btn.textContent = "SENDING…"; }
+const senderRef = db.collection("users").doc(userId);
+const recipientRef = db.collection("users").doc(recipientId);
+const txId = "TX" + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 7).toUpperCase();
+const now = Date.now();
+let receiverName = "MTR User";
+
+try {
+    await db.runTransaction(async transaction => {
+        const senderSnap = await transaction.get(senderRef);
+        const recipientSnap = await transaction.get(recipientRef);
+        if (!senderSnap.exists) throw new Error("USER_NOT_FOUND");
+        if (!recipientSnap.exists) throw new Error("RECEIVER_NOT_FOUND");
+
+        const senderData = senderSnap.data();
+        const recipientData = recipientSnap.data();
+        if (senderData.banned === true) throw new Error("BANNED");
+        if (recipientData.banned === true) throw new Error("RECEIVER_BANNED");
+
+        const senderBalance = Number(senderData.balance || 0);
+        if (amount > senderBalance) throw new Error("INSUFFICIENT_BALANCE");
+
+        receiverName = recipientData.name || recipientData.firstName || "MTR User";
+        const newSenderBalance = Math.round((senderBalance - amount) * 100) / 100;
+        const newRecipientBalance = Math.round((Number(recipientData.balance || 0) + amount) * 100) / 100;
+
+        transaction.set(senderRef, {
+            balance: newSenderBalance,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        transaction.set(recipientRef, {
+            balance: newRecipientBalance,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        const baseEntry = {
+            txId,
+            amount,
+            status: "COMPLETED",
+            timestampMs: now,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        transaction.set(db.collection("wallet_history").doc(), {
+            ...baseEntry,
+            ownerId: userId,
+            type: "send",
+            counterpartyId: recipientId,
+            counterpartyName: receiverName,
+            counterpartyAddress: encodeMtrAddress(recipientId)
+        });
+        transaction.set(db.collection("wallet_history").doc(), {
+            ...baseEntry,
+            ownerId: recipientId,
+            type: "receive",
+            counterpartyId: userId,
+            counterpartyName: userName,
+            counterpartyAddress: getMyMtrAddress()
+        });
+
+        totalBalance = newSenderBalance;
+        writeCache("balance", totalBalance);
+    });
+
+    if (addressInput) addressInput.value = "";
+    if (amountInput) amountInput.value = "";
+    resetMtrSendConfirm();
+    updateUI();
+    refreshWalletBalanceUI();
+    walletHistoryItems = [];
+    showNotice(`You sent ${formatMtr(amount, 2)} MTR to ${receiverName}.`, "Transfer Successful");
+} catch (e) {
+    console.error("MTR transfer error:", e);
+    resetMtrSendConfirm();
+    if (e.message === "INSUFFICIENT_BALANCE") {
+        showNotice("Insufficient MTR balance for this transfer.", "Insufficient Balance");
+    } else if (e.message === "RECEIVER_NOT_FOUND") {
+        showNotice("No MTR account was found for this address.", "Receiver Not Found");
+    } else if (e.message === "RECEIVER_BANNED") {
+        showNotice("This account cannot receive MTR right now.", "Transfer Blocked");
+    } else {
+        showNotice("Unable to complete the transfer right now.", "Transfer Error");
+    }
+} finally {
+    mtrSendBusy = false;
+    if (btn) btn.disabled = false;
+}
+}
+
+async function loadWalletHistory(forceRefresh = false) {
+const container = document.getElementById("walletHistoryList");
+if (!container || walletHistoryLoading) return;
+if (walletHistoryItems.length && !forceRefresh) {
+    renderWalletHistory();
+    return;
+}
+walletHistoryLoading = true;
+container.innerHTML = '<div class="empty-state">Loading wallet history...</div>';
+try {
+    const snapshot = await db.collection("wallet_history")
+        .where("ownerId", "==", userId)
+        .limit(60)
+        .get();
+    const list = [];
+    snapshot.forEach(doc => {
+        const d = doc.data() || {};
+        list.push({
+            id: doc.id,
+            type: d.type === "receive" ? "receive" : "send",
+            amount: Number(d.amount || 0),
+            counterpartyName: d.counterpartyName || "MTR User",
+            counterpartyAddress: d.counterpartyAddress || "",
+            txId: d.txId || "",
+            timestampMs: Number(d.timestampMs || getTimestampMs(d.createdAt))
+        });
+    });
+    list.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
+    walletHistoryItems = list;
+    renderWalletHistory();
+} catch (e) {
+    console.error("Wallet history error:", e);
+    container.innerHTML = '<div class="empty-state">Unable to load wallet history right now.</div>';
+} finally {
+    walletHistoryLoading = false;
+}
+}
+
+function renderWalletHistory() {
+const container = document.getElementById("walletHistoryList");
+if (!container) return;
+container.replaceChildren();
+if (!walletHistoryItems.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "No send or receive history yet.";
+    container.append(empty);
+    return;
+}
+walletHistoryItems.forEach(item => {
+    const isReceive = item.type === "receive";
+    const card = document.createElement("div");
+    card.className = "list-card wallet-history-card";
+    const left = document.createElement("div");
+    left.className = "list-left";
+    const icon = document.createElement("div");
+    icon.className = "task-icon " + (isReceive ? "wallet-icon-receive" : "wallet-icon-send");
+    icon.textContent = isReceive ? "↙" : "↗";
+    const info = document.createElement("div");
+    const title = document.createElement("div");
+    title.className = "list-title";
+    title.textContent = (isReceive ? "+" : "-") + formatMtr(item.amount, 2) + " MTR " + (isReceive ? "Received" : "Sent");
+    const sub = document.createElement("div");
+    sub.className = "list-sub";
+    sub.textContent = (isReceive ? "From " : "To ") + item.counterpartyName +
+        (item.counterpartyAddress ? " • " + shortMtrAddress(item.counterpartyAddress) : "") +
+        " • " + formatHistoryDate(item.timestampMs);
+    info.append(title, sub);
+    left.append(icon, info);
+    const status = document.createElement("div");
+    status.className = isReceive ? "status-approved" : "status-claim";
+    status.textContent = "COMPLETED";
+    card.append(left, status);
+    container.append(card);
+});
+}
+
 /* ================= MAIN UI ================= */
 function updateUI() {
 applyBanState(isBanned);
@@ -3994,6 +5129,7 @@ const profBalEl = document.getElementById("profileBalance");
 if (profBalEl) {
     profBalEl.textContent = formatMtr(totalBalance, 2) + " MTR";
 }
+if (typeof refreshWalletBalanceUI === "function") refreshWalletBalanceUI();
 
 const walletDisplay = document.getElementById("walletDisplay");
 const coinArea = document.getElementById("coinArea");
@@ -4128,7 +5264,8 @@ if (isVerified) {
 }
 }
 
-/* ================= TEAM UNLIMITED LEVELS & JOIN DATE ================= */
+/* ================= MY TEAM (LEVEL 1-30) & JOIN DATE ================= */
+const MAX_TEAM_LEVEL = 30;
 function getTelegramIdFromUID(uid) {
 return String(uid || "").replace(/^UID_/, "");
 }
@@ -4190,12 +5327,12 @@ const container = document.getElementById("teamMembersContainer");
 const searchInput = document.getElementById("teamSearchInput");
 
 container.innerHTML =
-    '<div class="empty-state">Loading unlimited team levels...</div>';
+    '<div class="empty-state">Loading team levels 1-30...</div>';
 
 searchInput.value = "";
 
 document.getElementById("teamSearchInfo").textContent =
-    "Loading all team levels...";
+    "Loading team levels 1-30...";
 
 try {
     const multiLevelMembers = [];
@@ -4203,7 +5340,7 @@ try {
     let currentFrontier = [userId];
     let currentLevel = 1;
 
-    while (currentFrontier.length > 0) {
+    while (currentFrontier.length > 0 && currentLevel <= MAX_TEAM_LEVEL) {
         const childDocs = await fetchDirectChildrenByUplineIds(currentFrontier);
         const nextFrontier = [];
 
@@ -4237,11 +5374,16 @@ try {
 
     allTeamMembers = multiLevelMembers;
     teamLoaded = true;
+    const verifiedTeamTotal = multiLevelMembers.filter(m => m.verified).length;
+    db.collection("users").doc(userId).set({
+        verifiedTeamCount: verifiedTeamTotal,
+        totalTeamCount: verifiedTeamTotal
+    }, { merge: true }).catch(() => {});
 
     const maxLevelFound = multiLevelMembers.reduce((max, m) => Math.max(max, m.level), 0);
 
     document.getElementById("teamSearchInfo").textContent =
-        multiLevelMembers.length + " member(s) across " + maxLevelFound + " level(s) (Unlimited)";
+        multiLevelMembers.length + " member(s) across " + maxLevelFound + " level(s) (Level 1-30)";
 
     renderTeamMembers(allTeamMembers);
 
@@ -4298,7 +5440,8 @@ sortedLevels.forEach(lvl => {
 
     const heading = document.createElement("div");
     heading.className = "team-level-title";
-    heading.textContent = `LEVEL ${lvl} — ${levelMembers.length} MEMBER(S)`;
+    const lvlVerified = levelMembers.filter(m => m.verified).length;
+    heading.textContent = `LEVEL ${lvl} — ${levelMembers.length} MEMBER(S) • ${lvlVerified} VERIFIED`;
     section.append(heading);
 
     levelMembers.forEach(member => {
