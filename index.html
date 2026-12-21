@@ -4138,10 +4138,10 @@ try {
         /* Global referral/team board computed from every user doc:
            direct verified referrals, and verified team members in
            levels 1-30. Unverified members never count. */
-        const snapshot = await db.collection("users").get();
+        const allDocs = await fetchAllUserDocs(forceRefresh);
         const usersById = new Map();
-        snapshot.forEach(doc => {
-            const d = doc.data() || {};
+        allDocs.forEach(doc => {
+            const d = doc.data || {};
             usersById.set(doc.id, {
                 id: doc.id,
                 name: d.name || d.firstName || "Miner",
@@ -4251,6 +4251,37 @@ if (unvRefEl) unvRefEl.textContent = safeUnverified;
 updateReferralTargetUI();
 }
 
+
+/* ===== SPEED: one shared download of all users, reused everywhere =====
+   Referral stats, My Team and the referral/team leaderboard used to each
+   download the WHOLE users collection separately (and referral kept a live
+   listener on it, re-processing every user's balance change). Now the list
+   is fetched once, shared by all three, and reused for 60 seconds. */
+let __allUserDocsCache = null;
+let __allUserDocsAt = 0;
+let __allUserDocsPromise = null;
+const ALL_USERS_CACHE_TTL_MS = 60000;
+function fetchAllUserDocs(forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && __allUserDocsCache && (now - __allUserDocsAt) < ALL_USERS_CACHE_TTL_MS) {
+        return Promise.resolve(__allUserDocsCache);
+    }
+    if (__allUserDocsPromise) return __allUserDocsPromise;
+    __allUserDocsPromise = db.collection("users").get().then(snapshot => {
+        const docs = [];
+        snapshot.forEach(doc => docs.push({ id: doc.id, data: doc.data() || {} }));
+        __allUserDocsCache = docs;
+        __allUserDocsAt = Date.now();
+        __allUserDocsPromise = null;
+        return docs;
+    }).catch(err => {
+        __allUserDocsPromise = null;
+        if (__allUserDocsCache) return __allUserDocsCache;
+        throw err;
+    });
+    return __allUserDocsPromise;
+}
+
 function buildUplineParentMap(userDocs) {
 const codeToOwner = new Map();
 userDocs.forEach(({ id, data }) => {
@@ -4291,12 +4322,7 @@ if (cachedStats && typeof cachedStats === "object") {
     applyReferralCountsToDOM(cachedStats.directTotal || 0, cachedStats.verified || 0);
 }
 
-if (referralStatsListenerStarted) return;
-referralStatsListenerStarted = true;
-db.collection("users")
-.onSnapshot(snapshot => {
-const userDocs = [];
-snapshot.forEach(doc => userDocs.push({ id: doc.id, data: doc.data() || {} }));
+fetchAllUserDocs().then(userDocs => {
 const parentById = buildUplineParentMap(userDocs);
 let verified = 0;
 let directTotal = 0;
@@ -4315,8 +4341,8 @@ userDocs.forEach(({ id, data }) => {
         });
 
         applyReferralCountsToDOM(directTotal, verified);
-    }, err => {
-        console.error("Referral listener error:", err);
+    }).catch(err => {
+        console.error("Referral stats error:", err);
     });
 }
 
@@ -5402,13 +5428,10 @@ document.getElementById("teamSearchInfo").textContent =
 
 try {
     const multiLevelMembers = [];
-    const allSnap = await db.collection("users").get();
-    const userDocs = [];
+    const userDocs = await fetchAllUserDocs(forceRefresh);
     const dataById = new Map();
-    allSnap.forEach(doc => {
-        const data = doc.data() || {};
-        userDocs.push({ id: doc.id, data });
-        dataById.set(doc.id, data);
+    userDocs.forEach(doc => {
+        dataById.set(doc.id, doc.data || {});
     });
     const parentById = buildUplineParentMap(userDocs);
     const childrenByParent = new Map();
