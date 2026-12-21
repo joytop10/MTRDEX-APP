@@ -1386,6 +1386,9 @@ measurementId: "G-YP1ZKWZPL6"
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 
 const db = firebase.firestore();
+/* SPEED: keep Firestore data cached on the device so repeat opens show
+   data instantly instead of downloading everything again. */
+try { db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); } catch (e) {}
 const tg = window.Telegram.WebApp;
 
 tg.ready();
@@ -4138,6 +4141,57 @@ try {
         /* Global referral/team board computed from every user doc:
            direct verified referrals, and verified team members in
            levels 1-30. Unverified members never count. */
+        /* SPEED fast path: rank by the stored verified counts (kept updated
+           by every user's app) — only 50 docs download. If nobody has a
+           stored count yet, fall back to computing from all users. */
+        const metricField = mode === "referral" ? "verifiedRefs" : "verifiedTeamCount";
+        try {
+            const fastSnap = await db.collection("users")
+                .orderBy(metricField, "desc").limit(50).get();
+            const fastList = [];
+            fastSnap.forEach(doc => {
+                const d = doc.data() || {};
+                if (d.banned === true || Number(d[metricField] || 0) <= 0) return;
+                fastList.push({
+                    id: doc.id,
+                    name: d.name || d.firstName || "Miner",
+                    username: d.username || "@miner",
+                    balance: Number(d.balance || 0),
+                    verifiedRefs: Number(d.verifiedRefs || 0),
+                    verifiedTeamCount: Number(d.verifiedTeamCount || 0)
+                });
+            });
+            if (fastList.length > 0) {
+                list = fastList;
+                const myMetricFast = mode === "referral"
+                    ? Number(currentVerifiedReferrals || 0)
+                    : (Array.isArray(allTeamMembers) && teamLoaded
+                        ? allTeamMembers.filter(m => m.verified).length : 0);
+                exactRankOverride = {
+                    rankText: "#50+",
+                    metricText: mode === "referral"
+                        ? `${myMetricFast} Verified Refs`
+                        : `${myMetricFast} Verified Team`
+                };
+                throw { __fastPathDone: true };
+            }
+        } catch (fastErr) {
+            if (fastErr && fastErr.__fastPathDone) {
+                /* list + exactRankOverride already set; skip full scan */
+                leaderboardDocsByMode[mode] = list;
+                leaderboardFetchedAtByMode[mode] = Date.now();
+                writeCache("lb51_docs_" + mode, list);
+                writeCache("lb51_fetched_" + mode, leaderboardFetchedAtByMode[mode]);
+                const idxFast = list.findIndex(u => u.id === userId);
+                myExactRankByMode[mode] = idxFast >= 0
+                    ? { rankText: "#" + (idxFast + 1), metricText: getMetricDisplayForMode(mode, list[idxFast]) }
+                    : exactRankOverride;
+                writeCache("lb_my_rank_v2", myExactRankByMode);
+                renderLeaderboardRows(mode);
+                if (forceRefresh) showToast("Leaderboard updated", "success");
+                return;
+            }
+        }
         const allDocs = await fetchAllUserDocs(forceRefresh);
         const usersById = new Map();
         allDocs.forEach(doc => {
@@ -4322,7 +4376,52 @@ if (cachedStats && typeof cachedStats === "object") {
     applyReferralCountsToDOM(cachedStats.directTotal || 0, cachedStats.verified || 0);
 }
 
-fetchAllUserDocs().then(userDocs => {
+/* SPEED: ask Firestore only for MY direct referrals (every stored upline
+   format), instead of downloading every user in the app. */
+const __myKeys = [userId, String(telegramIdNumber || "")].filter(Boolean);
+if (personalReferralCode) __myKeys.push(personalReferralCode);
+const __queries = [];
+["referredBy", "referrerId"].forEach(field => {
+    __queries.push(db.collection("users").where(field, "in", __myKeys).get());
+});
+if (personalReferralCode) {
+    __queries.push(db.collection("users").where("referredByReferralCode", "==", personalReferralCode).get());
+    __queries.push(db.collection("users").where("referralCodeUsed", "==", personalReferralCode).get());
+}
+if (telegramIdNumber) {
+    __queries.push(db.collection("users").where("referredByTelegramId", "in", [String(telegramIdNumber), Number(telegramIdNumber)]).get());
+}
+Promise.allSettled(__queries).then(async results => {
+    const byId = new Map();
+    results.forEach(r => {
+        if (r.status !== "fulfilled") return;
+        r.value.forEach(doc => { if (doc.id !== userId) byId.set(doc.id, doc.data() || {}); });
+    });
+    let directTotal = byId.size;
+    let verified = 0;
+    byId.forEach(data => { if (data.verified === true) verified++; });
+    /* Safety net: if targeted queries found nobody but saved stats say
+       otherwise, fall back to the full scan so counts never drop to 0. */
+    if (directTotal === 0 && cachedStats && Number(cachedStats.directTotal || 0) > 0) {
+        const userDocs = await fetchAllUserDocs();
+        const parentById = buildUplineParentMap(userDocs);
+        directTotal = 0; verified = 0;
+        userDocs.forEach(({ id, data }) => {
+            if (parentById.get(id) !== userId) return;
+            directTotal++;
+            if (data.verified === true) verified++;
+        });
+    }
+    if (window.__lastSyncedVerifiedRefs !== verified) {
+        window.__lastSyncedVerifiedRefs = verified;
+        db.collection("users").doc(userId).set({ verifiedRefs: verified }, { merge: true }).catch(() => {});
+    }
+    writeCache("refStats", { directTotal, verified });
+    applyReferralCountsToDOM(directTotal, verified);
+}).catch(err => {
+    console.error("Referral stats error:", err);
+});
+if (false) fetchAllUserDocs().then(userDocs => {
 const parentById = buildUplineParentMap(userDocs);
 let verified = 0;
 let directTotal = 0;
