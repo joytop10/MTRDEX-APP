@@ -1,0 +1,10 @@
+{
+  "name": "mtrdex-app",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@ton/core": "^0.62.0",
+    "@ton/crypto": "^3.3.0",
+    "@ton/ton": "^15.1.0"
+  }
+}
