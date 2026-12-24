@@ -7,12 +7,17 @@
 <meta name="description" content="MTR Master Mining — mine MTR, send and receive with your MTR wallet, complete tasks and climb the Top 50 leaderboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://telegram.org" crossorigin>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sora:wght@600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet"></noscript>
 <title>MTR Master Mining</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
-<script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
+<!-- SPEED V15: TON Connect loads lazily (see loadTonConnectScript) so it no longer blocks first paint. -->
 <style>
 /* ============================================================
    MTR MASTER MINING — AURORA DESIGN (v2, full redesign)
@@ -1244,7 +1249,13 @@ body{padding-bottom:96px}
                 <div class="list-title" style="color:var(--gold);margin-bottom:0">📤 Withdraw MTR</div>
                 <div class="list-sub" id="withdrawMinLabel">Minimum withdraw: 10 MTR</div>
                 <input type="number" id="withdrawAmountInput" class="withdraw-input" placeholder="Enter amount to withdraw" step="any">
-                <button class="main-btn btn-gold" onclick="handleWithdraw()">SUBMIT WITHDRAWAL</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">
+                    <button type="button" class="main-btn" id="withdrawModeWithdrawBtn" onclick="setWithdrawMode('withdraw')">📤 WITHDRAW</button>
+                    <button type="button" class="main-btn btn-gold" id="withdrawModeClaimBtn" onclick="setWithdrawMode('claim')">⚡ CLAIM</button>
+                </div>
+                <div class="list-sub" id="withdrawModeInfo"></div>
+                <div class="list-sub" id="withdrawFeeLabel">Network fee: 0.2 TON (paid from your connected wallet)</div>
+                <button class="main-btn btn-gold" id="withdrawClaimBtn" onclick="handleWithdraw()">⚡ CLAIM INSTANT</button>
             </div>
         </div>
 
@@ -1397,6 +1408,10 @@ tg.expand();
 /* ================= SETTINGS ================= */
 let ADMIN_WALLET_ADDRESS = "";
 let verifyFeeAmount = 0.1;
+let withdrawFeeTon = 0.2;
+let withdrawDelayHours = 24;
+let withdrawMode = "claim";
+let withdrawClaimBusy = false;
 let miningRatePerHour = 0;
 let miningRatePerSec = 0;
 
@@ -2176,8 +2191,31 @@ if (userLoaded) {
 }
 }
 
+/* SPEED V15: the TON Connect library is large and was loaded with a
+   blocking <script> in <head> from unpkg @latest, delaying the whole
+   app opening. Now it loads in the background when the browser is idle,
+   or immediately when the user taps Connect / Verify. */
+let tonConnectScriptPromise = null;
+let tonConnectInitPromise = null;
+function loadTonConnectScript() {
+    if (window.TON_CONNECT_UI?.TonConnectUI) return Promise.resolve();
+    if (tonConnectScriptPromise) return tonConnectScriptPromise;
+    tonConnectScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js";
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => { tonConnectScriptPromise = null; reject(new Error("TON Connect failed to load")); };
+        document.head.appendChild(script);
+    });
+    return tonConnectScriptPromise;
+}
 function initTonConnectFast() {
+    if (tonConnectUI) return Promise.resolve(tonConnectUI);
+    if (tonConnectInitPromise) return tonConnectInitPromise;
+    tonConnectInitPromise = (async () => {
 try {
+await loadTonConnectScript();
 if (window.TON_CONNECT_UI?.TonConnectUI && !tonConnectUI) {
 tonConnectUI = new TON_CONNECT_UI.TonConnectUI({
     manifestUrl: "https://mtrdex-app.vercel.app/tonconnect-manifest.json",
@@ -2240,7 +2278,12 @@ tonConnectUI.onStatusChange(async wallet => {
 }
 } catch (e) {
 console.error("TonConnect init error:", e);
+} finally {
+tonConnectInitPromise = null;
 }
+return tonConnectUI;
+    })();
+    return tonConnectInitPromise;
 }
 
 async function handleWalletClick() {
@@ -2253,7 +2296,7 @@ if (isFailWallet) {
 }
 
 if (!tonConnectUI) {
-    initTonConnectFast();
+    await initTonConnectFast();
 }
 
 if (!tonConnectUI) {
@@ -2736,7 +2779,7 @@ if (isFailWallet) {
 }
 
 if (!tonConnectUI) {
-    initTonConnectFast();
+    await initTonConnectFast();
 }
 
 if (!walletConnected && !getLiveWalletAddress()) {
@@ -3028,7 +3071,7 @@ items.forEach(item => {
 
         const st = (item.status || "pending").toLowerCase();
 
-        status.textContent = st.toUpperCase();
+        status.textContent = st.replace(/_/g, " ").toUpperCase();
         status.className = st === "approved"
             ? "status-approved"
             : st === "rejected"
@@ -3094,6 +3137,7 @@ db.collection("withdrawals")
 
         snapshot.forEach(doc => {
             const d = doc.data();
+            if (d.status === "fee_pending" || d.status === "fee_cancelled") return;
 
             list.push({
                 id: doc.id,
@@ -3229,7 +3273,14 @@ if (!joinedAtMs) {
 
 updateReferralCodeUI();
 updateUI();
-initTonConnectFast();
+/* SPEED V15: restore the TON wallet in the background once the browser
+   is idle, instead of blocking app opening on the TON library. Cached
+   verified state shows immediately in the meantime. */
+if (window.requestIdleCallback) {
+    requestIdleCallback(() => { initTonConnectFast(); }, { timeout: 3000 });
+} else {
+    setTimeout(() => { initTonConnectFast(); }, 2500);
+}
 
 const userRef = db.collection("users").doc(userId);
 
@@ -3313,7 +3364,7 @@ try {
         const lastTeamSync = Number(readCache("teamSyncAt", 0) || 0);
         if (Date.now() - lastTeamSync > 6 * 60 * 60 * 1000) {
             writeCache("teamSyncAt", Date.now());
-            setTimeout(() => { if (!isBanned) loadMyTeam(false); }, 1600);
+            setTimeout(() => { if (!isBanned) loadMyTeam(false); }, 9000); /* SPEED V15: background sync waits until initial data has loaded */
         }
     }, 30);
 } catch (e) {
@@ -3346,6 +3397,9 @@ oneTimeClaimedByUserId = String(data.claimedByUserId || "").trim();
 isWithdrawOpen = parseWithdrawOpenFlag(data);
 syncWithdrawBoxAvailability();
 
+withdrawFeeTon = Math.max(0, Number(data.withdrawFeeTon ?? 0.2) || 0);
+withdrawDelayHours = Math.max(0, Number(data.withdrawDelayHours ?? 24) || 0);
+if (typeof setWithdrawMode === "function") setWithdrawMode(withdrawMode);
 minWithdrawLimit = Number(data.minWithdraw ?? 10);
 maxWithdrawLimit = Number(data.maxWithdraw ?? 1000000);
 
@@ -4778,6 +4832,84 @@ if (isOpen) {
 }
 }
 
+
+function setWithdrawMode(mode) {
+    withdrawMode = mode === "withdraw" ? "withdraw" : "claim";
+    const wBtn = document.getElementById("withdrawModeWithdrawBtn");
+    const cBtn = document.getElementById("withdrawModeClaimBtn");
+    const info = document.getElementById("withdrawModeInfo");
+    const fee = document.getElementById("withdrawFeeLabel");
+    const main = document.getElementById("withdrawClaimBtn");
+    if (wBtn) wBtn.classList.toggle("btn-gold", withdrawMode === "withdraw");
+    if (cBtn) cBtn.classList.toggle("btn-gold", withdrawMode === "claim");
+    if (withdrawMode === "claim") {
+        if (info) info.textContent = "⚡ Instant withdraw — tokens are sent to your verified wallet immediately.";
+        if (fee) fee.textContent = `Network fee: ${withdrawFeeTon} TON (paid from your connected wallet)`;
+        if (main) main.textContent = "⚡ CLAIM INSTANT";
+    } else {
+        if (info) info.textContent = `📤 Standard withdraw — tokens are sent to your verified wallet after ${withdrawDelayHours} hours.`;
+        if (fee) fee.textContent = "No network fee for standard withdraw.";
+        if (main) main.textContent = "📤 WITHDRAW";
+    }
+}
+
+/* Standard withdraw: no fee, balance deducted now, payout due after
+   the admin-set delay (withdrawDelayHours). Admin completes it from
+   the panel once the time is up. */
+async function handleStandardWithdraw(amount) {
+    if (withdrawClaimBusy) return;
+    if (!isVerified || !verifiedWalletAddress) {
+        showNotice("Verify your wallet first. Tokens are sent to your verified connected wallet.", "Wallet Not Verified");
+        return;
+    }
+    if (amount > Number(totalBalance || 0)) {
+        showNotice("Insufficient MTR balance for this withdrawal.", "Insufficient Balance");
+        return;
+    }
+    withdrawClaimBusy = true;
+    const btn = document.getElementById("withdrawClaimBtn");
+    if (btn) btn.disabled = true;
+    const withdrawalRef = db.collection("withdrawals").doc();
+    const nowMs = Date.now();
+    const dueMs = nowMs + withdrawDelayHours * 3600000;
+    try {
+        const userRef = db.collection("users").doc(userId);
+        await db.runTransaction(async transaction => {
+            const snap = await transaction.get(userRef);
+            if (!snap.exists) throw new Error("USER_NOT_FOUND");
+            const data = snap.data();
+            if (data.banned === true) throw new Error("BANNED");
+            const currentBalance = Number(data.balance || 0);
+            if (amount > currentBalance) throw new Error("INSUFFICIENT_BALANCE");
+            const newBalance = currentBalance - amount;
+            transaction.set(userRef, { balance: newBalance, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+            transaction.set(withdrawalRef, {
+                userId, telegramId: telegramIdNumber, userName, userUsername,
+                referredBy: data.referredBy || "",
+                walletAddress: verifiedWalletAddress,
+                amount, claim: false, mode: "withdraw",
+                feeTon: 0, feeBoc: "", status: "pending",
+                balanceDeducted: true,
+                payoutDueMs: dueMs, delayHours: withdrawDelayHours,
+                timestampMs: nowMs,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            totalBalance = newBalance;
+            writeCache("balance", totalBalance);
+        });
+        document.getElementById("withdrawAmountInput").value = "";
+        updateUI();
+        showNotice(`Withdraw submitted for ${formatMtr(amount, 2)} MTR. Tokens will be sent to your verified wallet after ${withdrawDelayHours} hours.`, "Withdraw Submitted");
+    } catch (e) {
+        if (e.message === "INSUFFICIENT_BALANCE") showNotice("Insufficient MTR balance for this withdrawal.", "Insufficient Balance");
+        else if (e.message === "BANNED") applyBanState(true);
+        else showNotice("Withdraw could not be submitted. Please try again.", "Withdraw Error");
+    } finally {
+        withdrawClaimBusy = false;
+        if (btn) btn.disabled = false;
+    }
+}
+
 async function handleWithdraw() {
 if (isBanned) return;
 
@@ -4805,11 +4937,102 @@ if (maxWithdrawLimit > 0 && amount > maxWithdrawLimit) {
     return;
 }
 
-const address = getLiveWalletAddress() || connectedWalletAddress || verifiedWalletAddress || "Not Connected";
+if (withdrawMode === "withdraw") { await handleStandardWithdraw(amount); return; }
+
+/* CLAIM flow (free-Firebase setup): user pays the TON network fee from
+   their verified connected wallet to the admin address already configured
+   in the admin panel; then the balance is deducted and a pending claim is
+   recorded for token payout to that same verified wallet. No coin fee. */
+if (withdrawClaimBusy) return;
+if (!isVerified || !verifiedWalletAddress) {
+    showNotice("Verify your wallet first. Tokens are sent to your verified connected wallet.", "Wallet Not Verified");
+    return;
+}
+if (!tonConnectUI) { try { await initTonConnectFast(); } catch (e) {} }
+const liveAddr = getLiveWalletAddress();
+if (!liveAddr) {
+    showToast("Connect your verified wallet first", "warn");
+    await handleWalletClick();
+    return;
+}
+if (amount > Number(totalBalance || 0)) {
+    showNotice("Insufficient MTR balance for this withdrawal.", "Insufficient Balance");
+    return;
+}
+let feeAdminAddress = String(ADMIN_WALLET_ADDRESS || "").trim();
+if (!feeAdminAddress) {
+    try {
+        const cfgSnap = await db.collection("settings").doc("config").get();
+        if (cfgSnap.exists) {
+            feeAdminAddress = extractAdminWalletAddress(cfgSnap.data() || {});
+            if (feeAdminAddress) ADMIN_WALLET_ADDRESS = feeAdminAddress;
+        }
+    } catch (e) {}
+}
+if (!feeAdminAddress) {
+    showNotice("Admin wallet address is not configured yet.", "Configuration Required");
+    return;
+}
+const address = verifiedWalletAddress;
+let feeBoc = "";
+withdrawClaimBusy = true;
+const claimBtn = document.getElementById("withdrawClaimBtn");
+if (claimBtn) claimBtn.disabled = true;
+
+/* Record the claim BEFORE taking the fee. If anything fails after the
+   fee is paid, this record (status fee_pending -> fee_paid) is what the
+   admin sees, instead of the user holding only a wallet transaction. */
+const withdrawalRef = db.collection("withdrawals").doc();
+const claimStartedMs = Date.now();
+try {
+    await withdrawalRef.set({
+        userId,
+        telegramId: telegramIdNumber,
+        userName,
+        userUsername,
+        walletAddress: address,
+        amount,
+        claim: true,
+        feeTon: withdrawFeeTon,
+        feePaidTo: feeAdminAddress,
+        feeBoc: "",
+        status: "fee_pending",
+        timestampMs: claimStartedMs,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+} catch (e) {
+    withdrawClaimBusy = false;
+    if (claimBtn) claimBtn.disabled = false;
+    showNotice("Claim could not be started. No fee was taken. Please try again.", "Claim Error");
+    return;
+}
+
+try {
+    if (withdrawFeeTon > 0) {
+        showToast(`Confirm ${withdrawFeeTon} TON network fee in your wallet`, "warn");
+        const feeResult = await tonConnectUI.sendTransaction({
+            validUntil: Math.floor(Date.now() / 1000) + 600,
+            messages: [{ address: feeAdminAddress, amount: Math.round(withdrawFeeTon * 1e9).toString() }]
+        });
+        if (!feeResult || !feeResult.boc) throw new Error("FEE_NOT_RETURNED");
+        feeBoc = feeResult.boc;
+    }
+} catch (e) {
+    withdrawalRef.update({ status: "fee_cancelled" }).catch(() => {});
+    withdrawClaimBusy = false;
+    if (claimBtn) claimBtn.disabled = false;
+    showNotice("Fee payment was cancelled or failed. No balance was deducted.", "Claim Cancelled");
+    return;
+}
+
+/* Fee is paid: save the proof on the record first, then deduct. If the
+   deduction step fails, the admin still sees a fee_paid claim. */
+try {
+    await withdrawalRef.update({ status: "fee_paid", feeBoc });
+} catch (e) {}
 
 const userRef = db.collection("users").doc(userId);
-const withdrawalRef = db.collection("withdrawals").doc();
-const now = Date.now();
+const now = claimStartedMs;
 
 try {
     await db.runTransaction(async transaction => {
@@ -4835,17 +5058,11 @@ try {
         }, { merge: true });
 
         transaction.set(withdrawalRef, {
-            userId,
-            telegramId: telegramIdNumber,
-            userName,
-            userUsername,
             referredBy: data.referredBy || "",
-            walletAddress: address,
-            amount,
+            feeBoc,
             status: "pending",
-            timestampMs: now,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+            balanceDeducted: true
+        }, { merge: true });
 
         totalBalance = newBalance;
         writeCache("balance", totalBalance);
@@ -4853,7 +5070,31 @@ try {
 
     input.value = "";
     updateUI();
-    showNotice(`Withdrawal request for ${formatMtr(amount, 2)} MTR submitted.`, "Withdrawal Submitted");
+    /* Full-auto payout: ask the server (same Vercel project) to verify
+       the fee on-chain and send the MASTER (MTR) tokens. The fee tx may
+       take a few seconds to appear on-chain, so retry a few times. If it
+       still does not complete, the claim stays Pending for the admin. */
+    showToast("Sending tokens to your wallet...", "warn");
+    let autoDone = false;
+    for (let attempt = 0; attempt < 6 && !autoDone; attempt++) {
+        try {
+            const r = await fetch("https://mtrdex-app.vercel.app/api/claim", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ claimId: withdrawalRef.id })
+            });
+            const out = await r.json().catch(() => ({}));
+            if (out && out.ok && out.status === "completed") autoDone = true;
+            else if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
+        } catch (e) {
+            if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
+        }
+    }
+    if (autoDone) {
+        showNotice(`Claim complete. ${formatMtr(amount, 2)} MTR has been sent to your verified wallet.`, "Claim Complete");
+    } else {
+        showNotice(`Claim submitted for ${formatMtr(amount, 2)} MTR. Tokens will be sent to your verified wallet.`, "Claim Submitted");
+    }
 } catch (e) {
     console.error("Withdrawal error:", e);
 
@@ -4862,8 +5103,12 @@ try {
     } else if (e.message === "BANNED") {
         applyBanState(true);
     } else {
-        showNotice("Unable to submit withdrawal request.", "Withdrawal Error");
+        showNotice("Fee was paid and your claim is saved. Admin can see it in the panel — please wait, do not pay the fee again.", "Claim Saved");
     }
+} finally {
+    withdrawClaimBusy = false;
+    const cb = document.getElementById("withdrawClaimBtn");
+    if (cb) cb.disabled = false;
 }
 }
 
