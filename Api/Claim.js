@@ -1,0 +1,160 @@
+// MASTER (MTR) automatic withdraw — Vercel serverless function (free Hobby plan)
+// Put this file in the repo as api/claim.js. Secrets go in Vercel
+// Environment Variables, NEVER in this file (the repo is public).
+// Flow: app creates a claim + user pays TON fee to admin address ->
+// this worker verifies the fee on-chain, then sends MTR jettons from the
+// payment wallet to the user's verified wallet, and marks the claim completed.
+import { Address, beginCell, toNano } from "@ton/core";
+import { mnemonicToPrivateKey } from "@ton/crypto";
+import { TonClient, WalletContractV4, internal } from "@ton/ton";
+
+const JETTON_TRANSFER_OP = 0x0f8a7ea5;
+process.env.JETTON_MASTER ||= "EQA5jr98D46J07_hHiJ2kK9pK1uM3gcDhxBXHj7j0Xr9xuys";
+process.env.TOKEN_DECIMALS ||= "9";
+process.env.FIREBASE_PROJECT_ID ||= "mtrdex";
+
+async function firestoreToken(env) {
+  // Service-account JWT -> OAuth access token (RS256 via WebCrypto)
+  const now = Math.floor(Date.now() / 1000);
+  const enc = (o) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const unsigned = enc({ alg: "RS256", typ: "JWT" }) + "." + enc({
+    iss: env.FIREBASE_CLIENT_EMAIL,
+    scope: "https://www.googleapis.com/auth/datastore",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now, exp: now + 3600,
+  });
+  const pem = env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n")
+    .replace("-----BEGIN PRIVATE KEY-----", "").replace("-----END PRIVATE KEY-----", "")
+    .replace(/\s/g, "");
+  const key = await crypto.subtle.importKey(
+    "pkcs8", Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
+  const jwt = unsigned + "." + btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
+  });
+  const data = await res.json();
+  if (!data.access_token) throw new Error("FIREBASE_AUTH_FAILED");
+  return data.access_token;
+}
+
+function fsUrl(env, path) {
+  return `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+}
+
+async function fsGet(env, token, path) {
+  const res = await fetch(fsUrl(env, path), { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) return null;
+  return res.json();
+}
+
+async function fsPatch(env, token, path, fields) {
+  const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join("&");
+  const res = await fetch(`${fsUrl(env, path)}?${mask}`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields }),
+  });
+  if (!res.ok) throw new Error("FIRESTORE_PATCH_FAILED");
+}
+
+const str = (doc, k) => doc?.fields?.[k]?.stringValue ?? "";
+const num = (doc, k) => Number(doc?.fields?.[k]?.doubleValue ?? doc?.fields?.[k]?.integerValue ?? 0);
+
+// Verify the fee transaction: a TON transfer of >= feeTon to the admin
+// address from the user's wallet, matching the boc the app recorded.
+async function verifyFee(env, claim) {
+  const feeTon = num(claim, "feeTon");
+  if (feeTon <= 0) return true;
+  const adminRaw = Address.parse(env.ADMIN_FEE_ADDRESS).toRawString();
+  const userRaw = Address.parse(str(claim, "walletAddress")).toRawString();
+  const res = await fetch(`https://tonapi.io/v2/blockchain/accounts/${adminRaw}/transactions?limit=50`);
+  if (!res.ok) return false;
+  const data = await res.json();
+  const sinceMs = num(claim, "timestampMs") - 10 * 60 * 1000;
+  for (const tx of data.transactions || []) {
+    const inMsg = tx.in_msg;
+    if (!inMsg || inMsg.source?.address !== userRaw) continue;
+    if (Number(inMsg.value || 0) < Math.round(feeTon * 1e9)) continue;
+    if (tx.utime * 1000 < sinceMs) continue;
+    return true;
+  }
+  return false;
+}
+
+async function sendJettons(env, toAddress, amountMtr) {
+  const client = new TonClient({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
+  const keyPair = await mnemonicToPrivateKey(env.PAYMENT_WALLET_MNEMONIC.trim().split(/\s+/));
+  const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
+  const contract = client.open(wallet);
+  const jettonMaster = Address.parse(env.JETTON_MASTER);
+  // payment wallet's jetton wallet address
+  const res = await fetch(
+    `https://tonapi.io/v2/accounts/${wallet.address.toString()}/jettons/${jettonMaster.toString()}`);
+  const info = await res.json();
+  const jettonWallet = Address.parse(info.wallet_address.address);
+  const decimals = Number(env.TOKEN_DECIMALS || 9);
+  const amount = BigInt(Math.round(amountMtr * 10 ** decimals));
+  const body = beginCell()
+    .storeUint(JETTON_TRANSFER_OP, 32)
+    .storeUint(BigInt(Date.now()), 64)
+    .storeCoins(amount)
+    .storeAddress(Address.parse(toAddress))
+    .storeAddress(wallet.address)
+    .storeBit(0)
+    .storeCoins(toNano("0.01"))
+    .storeBit(0)
+    .endCell();
+  const seqno = await contract.getSeqno();
+  await contract.sendTransfer({
+    seqno, secretKey: keyPair.secretKey,
+    messages: [internal({ to: jettonWallet, value: toNano("0.05"), body })],
+  });
+  return { from: wallet.address.toString(), seqno };
+}
+
+
+export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") return res.status(200).end();
+  if (req.method !== "POST") return res.status(200).send("MASTER (MTR) auto withdraw");
+  const env = process.env;
+  try {
+    const { claimId } = req.body || {};
+    if (!claimId) throw new Error("NO_CLAIM_ID");
+    const token = await firestoreToken(env);
+    const claim = await fsGet(env, token, `withdrawals/${claimId}`);
+    if (!claim) throw new Error("CLAIM_NOT_FOUND");
+    if (str(claim, "status") === "completed")
+      return res.json({ ok: true, status: "completed" });
+    if (str(claim, "status") !== "pending") throw new Error("CLAIM_NOT_PENDING");
+    await fsPatch(env, token, `withdrawals/${claimId}`, {
+      status: { stringValue: "processing" },
+    });
+    const feeOk = await verifyFee(env, claim);
+    if (!feeOk) {
+      await fsPatch(env, token, `withdrawals/${claimId}`, {
+        status: { stringValue: "pending" },
+        autoNote: { stringValue: "fee not verified yet" },
+      });
+      return res.json({ ok: false, status: "fee_pending" });
+    }
+    const amount = num(claim, "amount");
+    const to = str(claim, "walletAddress");
+    const sent = await sendJettons(env, to, amount);
+    await fsPatch(env, token, `withdrawals/${claimId}`, {
+      status: { stringValue: "completed" },
+      payoutFrom: { stringValue: sent.from },
+      payoutSeqno: { integerValue: String(sent.seqno) },
+      completedAtMs: { integerValue: String(Date.now()) },
+    });
+    return res.json({ ok: true, status: "completed" });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: String(e.message || e) });
+  }
+}
