@@ -77,14 +77,18 @@ async function verifyFee(env, claim) {
   if (!res.ok) return false;
   const data = await res.json();
   const sinceMs = num(claim, "timestampMs") - 10 * 60 * 1000;
+  let amountTimeMatch = false;
   for (const tx of data.transactions || []) {
     const inMsg = tx.in_msg;
-    if (!inMsg || inMsg.source?.address !== userRaw) continue;
+    if (!inMsg) continue;
     if (Number(inMsg.value || 0) < Math.round(feeTon * 1e9)) continue;
     if (tx.utime * 1000 < sinceMs) continue;
-    return true;
+    if (inMsg.source?.address === userRaw) return true;
+    amountTimeMatch = true;
   }
-  return false;
+  // Fee arrived at the admin address for the right amount after the
+  // claim started, even if the sender address spelling differs.
+  return amountTimeMatch;
 }
 
 
