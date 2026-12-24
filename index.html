@@ -5081,6 +5081,7 @@ try {
        still does not complete, the claim stays Pending for the admin. */
     showToast("Sending tokens to your wallet...", "warn");
     let autoDone = false;
+    let autoStatus = "";
     for (let attempt = 0; attempt < 6 && !autoDone; attempt++) {
         try {
             const r = await fetch("https://mtrdex-app.vercel.app/api/claim", {
@@ -5090,6 +5091,7 @@ try {
             });
             const out = await r.json().catch(() => ({}));
             if (out && out.ok && out.status === "completed") autoDone = true;
+            else if (out) autoStatus = out.status || out.error || "";
             else if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
         } catch (e) {
             if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
@@ -5098,7 +5100,7 @@ try {
     if (autoDone) {
         showNotice(`Claim complete. ${formatMtr(amount, 2)} MTR has been sent to your verified wallet.`, "Claim Complete");
     } else {
-        showNotice(`Claim submitted for ${formatMtr(amount, 2)} MTR. Tokens will be sent to your verified wallet.`, "Claim Submitted");
+        showNotice(`Claim submitted for ${formatMtr(amount, 2)} MTR. Server status: ${autoStatus || "no response"}. Tokens will be sent to your verified wallet.`, "Claim Submitted");
     }
 } catch (e) {
     console.error("Withdrawal error:", e);
