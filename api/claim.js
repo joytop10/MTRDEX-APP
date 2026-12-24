@@ -146,6 +146,16 @@ async function checkPaymentBalance(env, amountMtr) {
   const decimals = Number(env.TOKEN_DECIMALS || 9);
   const need = BigInt(Math.round(amountMtr * 10 ** decimals));
   const candidates = await paymentWalletCandidates(env);
+  const first = candidates[0];
+  {
+    const addr = first.wallet.address.toString();
+    const { mtrBalance, tonBalance } = await walletBalances(env, addr);
+    const enoughMtr = mtrBalance >= need;
+    const enoughTon = tonBalance >= toNano("0.06");
+    if (enoughMtr && enoughTon) return { ...first, address: addr, mtrBalanceRaw: mtrBalance,
+      mtrBalance: Number(mtrBalance) / 10 ** decimals, tonBalance: Number(tonBalance) / 1e9,
+      enoughMtr, enoughTon, enough: true };
+  }
   const entries = await Promise.all(candidates.map(async (c) => {
     const addr = c.wallet.address.toString();
     const { mtrBalance, tonBalance } = await walletBalances(env, addr);
@@ -225,17 +235,10 @@ export default async function handler(req, res) {
     }
     const amount = num(claim, "amount");
     const to = str(claim, "walletAddress");
-    const chk = await checkPaymentBalance(env, amount);
-    if (!chk.enough) {
-      await fsPatch(env, token, `withdrawals/${claimId}`, {
-        status: { stringValue: "pending" },
-        autoNote: { stringValue: "payment wallet balance insufficient" },
-      });
-      return res.json({ ok: false, status: "insufficient_balance" });
-    }
     let sent;
     try {
-      sent = await sendJettons(env, to, amount, chk);
+      const candidates = await paymentWalletCandidates(env);
+      sent = await sendJettons(env, to, amount, candidates[0]);
     } catch (sendErr) {
       await fsPatch(env, token, `withdrawals/${claimId}`, {
         status: { stringValue: "pending" },
