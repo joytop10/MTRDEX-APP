@@ -5091,8 +5091,14 @@ try {
             });
             const out = await r.json().catch(() => ({}));
             if (out && out.ok && out.status === "completed") autoDone = true;
-            else if (out) autoStatus = out.status || out.error || "";
-            else if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
+            else {
+                autoStatus = (out && (out.status || out.error)) || "";
+                /* Wait between retries: the fee transaction needs a few
+                   seconds to appear on-chain before the server can verify
+                   it. Without this wait all retries fire instantly and the
+                   claim is left Pending even though the fee was paid. */
+                if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
+            }
         } catch (e) {
             if (attempt < 5) await new Promise(res => setTimeout(res, 6000));
         }
