@@ -5,7 +5,8 @@
 // this worker verifies the fee on-chain, then sends MTR jettons from the
 // payment wallet to the user's verified wallet, and marks the claim completed.
 import { Address, beginCell, toNano } from "@ton/core";
-import { mnemonicToPrivateKey } from "@ton/crypto";
+import { mnemonicToPrivateKey, keyPairFromSeed } from "@ton/crypto";
+import { pbkdf2Sync, createHmac } from "node:crypto";
 import { TonClient, WalletContractV4, internal } from "@ton/ton";
 
 const JETTON_TRANSFER_OP = 0x0f8a7ea5;
@@ -86,9 +87,32 @@ async function verifyFee(env, claim) {
   return false;
 }
 
+
+// Some wallet apps give a 12-word BIP39 phrase instead of TON's 24 words.
+// Derive the same ed25519 key (SLIP-0010, path m/44'/607'/0') so both work.
+function keyPairFromBip39(words) {
+  const seed = pbkdf2Sync(words.join(" "), "mnemonic", 2048, 64, "sha512");
+  let I = createHmac("sha512", "ed25519 seed").update(seed).digest();
+  let k = I.subarray(0, 32), c = I.subarray(32);
+  for (const index of [44, 607, 0]) {
+    const data = Buffer.alloc(37);
+    data[0] = 0; k.copy(data, 1);
+    data.writeUInt32BE(index + 0x80000000, 33);
+    I = createHmac("sha512", c).update(data).digest();
+    k = I.subarray(0, 32); c = I.subarray(32);
+  }
+  return keyPairFromSeed(k);
+}
+
+async function paymentKeyPair(env) {
+  const words = env.PAYMENT_WALLET_MNEMONIC.trim().split(/\s+/);
+  if (words.length === 12) return keyPairFromBip39(words);
+  return mnemonicToPrivateKey(words);
+}
+
 async function sendJettons(env, toAddress, amountMtr) {
   const client = new TonClient({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
-  const keyPair = await mnemonicToPrivateKey(env.PAYMENT_WALLET_MNEMONIC.trim().split(/\s+/));
+  const keyPair = await paymentKeyPair(env);
   const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
   const contract = client.open(wallet);
   const jettonMaster = Address.parse(env.JETTON_MASTER);
