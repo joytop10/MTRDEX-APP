@@ -130,15 +130,13 @@ async function paymentWalletCandidates(env) {
 
 async function walletBalances(env, addr) {
   const jettonMaster = Address.parse(env.JETTON_MASTER);
+  const [jr, ar] = await Promise.all([
+    fetch(`https://tonapi.io/v2/accounts/${addr}/jettons/${jettonMaster.toString()}`).catch(() => null),
+    fetch(`https://tonapi.io/v2/accounts/${addr}`).catch(() => null),
+  ]);
   let mtrBalance = 0n, tonBalance = 0n;
-  try {
-    const jr = await fetch(`https://tonapi.io/v2/accounts/${addr}/jettons/${jettonMaster.toString()}`);
-    if (jr.ok) { const j = await jr.json(); mtrBalance = BigInt(j.balance || 0); }
-  } catch (e) {}
-  try {
-    const ar = await fetch(`https://tonapi.io/v2/accounts/${addr}`);
-    if (ar.ok) { const a = await ar.json(); tonBalance = BigInt(a.balance || 0); }
-  } catch (e) {}
+  try { if (jr && jr.ok) { const j = await jr.json(); mtrBalance = BigInt(j.balance || 0); } } catch (e) {}
+  try { if (ar && ar.ok) { const a = await ar.json(); tonBalance = BigInt(a.balance || 0); } } catch (e) {}
   return { mtrBalance, tonBalance };
 }
 
@@ -148,23 +146,23 @@ async function checkPaymentBalance(env, amountMtr) {
   const decimals = Number(env.TOKEN_DECIMALS || 9);
   const need = BigInt(Math.round(amountMtr * 10 ** decimals));
   const candidates = await paymentWalletCandidates(env);
-  let best = null;
-  for (const c of candidates) {
+  const entries = await Promise.all(candidates.map(async (c) => {
     const addr = c.wallet.address.toString();
     const { mtrBalance, tonBalance } = await walletBalances(env, addr);
     const enoughMtr = mtrBalance >= need;
     const enoughTon = tonBalance >= toNano("0.06");
-    const entry = { ...c, address: addr, mtrBalance, tonBalance, enoughMtr, enoughTon,
-      enough: enoughMtr && enoughTon };
-    if (entry.enough) return { ...entry, mtrBalance: Number(mtrBalance) / 10 ** decimals, tonBalance: Number(tonBalance) / 1e9 };
-    if (!best || mtrBalance > best.mtrBalanceRaw) best = { ...entry, mtrBalanceRaw: mtrBalance };
-  }
-  return { ...best, mtrBalance: Number(best.mtrBalance) / 10 ** decimals, tonBalance: Number(best.tonBalance) / 1e9 };
+    return { ...c, address: addr, mtrBalanceRaw: mtrBalance,
+      mtrBalance: Number(mtrBalance) / 10 ** decimals,
+      tonBalance: Number(tonBalance) / 1e9,
+      enoughMtr, enoughTon, enough: enoughMtr && enoughTon };
+  }));
+  return entries.find(e => e.enough) ||
+    entries.sort((a, b) => (b.mtrBalanceRaw > a.mtrBalanceRaw ? 1 : -1))[0];
 }
 
-async function sendJettons(env, toAddress, amountMtr) {
+async function sendJettons(env, toAddress, amountMtr, found) {
   const client = new TonClient({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
-  const found = await checkPaymentBalance(env, amountMtr);
+  if (!found) found = await checkPaymentBalance(env, amountMtr);
   const keyPair = found.keyPair;
   const wallet = found.wallet;
   const contract = client.open(wallet);
@@ -237,7 +235,7 @@ export default async function handler(req, res) {
     }
     let sent;
     try {
-      sent = await sendJettons(env, to, amount);
+      sent = await sendJettons(env, to, amount, chk);
     } catch (sendErr) {
       await fsPatch(env, token, `withdrawals/${claimId}`, {
         status: { stringValue: "pending" },
