@@ -4961,7 +4961,7 @@ try {
     });
     const chk = await chkRes.json().catch(() => null);
     if (chk && chk.ok && chk.enough === false) {
-        showNotice("Instant claim is temporarily unavailable. Please try standard WITHDRAW, or claim again later. No fee was taken.", "Claim Unavailable");
+        showNotice(`Instant claim is temporarily unavailable. Payment wallet MTR: ${chk.mtrBalance ?? "?"} , TON: ${chk.tonBalance ?? "?"}. No fee was taken.`, "Claim Unavailable");
         return;
     }
 } catch (e) {}
