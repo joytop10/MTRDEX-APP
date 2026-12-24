@@ -133,7 +133,7 @@ async function checkPaymentBalance(env, amountMtr) {
   } catch (e) {}
   const enoughMtr = mtrBalance >= need;
   const enoughTon = tonBalance >= toNano("0.06");
-  return { enough: enoughMtr && enoughTon, enoughMtr, enoughTon };
+  return { enough: enoughMtr && enoughTon, enoughMtr, enoughTon, address: addr, mtrBalance: Number(mtrBalance) / 10 ** decimals, tonBalance: Number(tonBalance) / 1e9 };
 }
 
 async function sendJettons(env, toAddress, amountMtr) {
@@ -178,7 +178,7 @@ export default async function handler(req, res) {
     const { claimId, checkAmount } = req.body || {};
     if (checkAmount !== undefined) {
       const chk = await checkPaymentBalance(env, Number(checkAmount) || 0);
-      return res.json({ ok: true, enough: chk.enough });
+      return res.json({ ok: true, enough: chk.enough, enoughMtr: chk.enoughMtr, enoughTon: chk.enoughTon, paymentWallet: chk.address, mtrBalance: chk.mtrBalance, tonBalance: chk.tonBalance });
     }
     if (!claimId) throw new Error("NO_CLAIM_ID");
     const token = await firestoreToken(env);
