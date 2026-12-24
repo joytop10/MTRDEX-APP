@@ -110,6 +110,32 @@ async function paymentKeyPair(env) {
   return mnemonicToPrivateKey(words);
 }
 
+
+// Check the payment wallet can actually pay: enough MTR for the amount
+// and enough TON for gas. Used before the user pays any fee, and again
+// before payout, so a claim fails cleanly instead of taking the fee
+// when the payment wallet is empty.
+async function checkPaymentBalance(env, amountMtr) {
+  const keyPair = await paymentKeyPair(env);
+  const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
+  const addr = wallet.address.toString();
+  const jettonMaster = Address.parse(env.JETTON_MASTER);
+  const decimals = Number(env.TOKEN_DECIMALS || 9);
+  const need = BigInt(Math.round(amountMtr * 10 ** decimals));
+  let mtrBalance = 0n, tonBalance = 0n;
+  try {
+    const jr = await fetch(`https://tonapi.io/v2/accounts/${addr}/jettons/${jettonMaster.toString()}`);
+    if (jr.ok) { const j = await jr.json(); mtrBalance = BigInt(j.balance || 0); }
+  } catch (e) {}
+  try {
+    const ar = await fetch(`https://tonapi.io/v2/accounts/${addr}`);
+    if (ar.ok) { const a = await ar.json(); tonBalance = BigInt(a.balance || 0); }
+  } catch (e) {}
+  const enoughMtr = mtrBalance >= need;
+  const enoughTon = tonBalance >= toNano("0.06");
+  return { enough: enoughMtr && enoughTon, enoughMtr, enoughTon };
+}
+
 async function sendJettons(env, toAddress, amountMtr) {
   const client = new TonClient({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
   const keyPair = await paymentKeyPair(env);
@@ -149,7 +175,11 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(200).send("MASTER (MTR) auto withdraw");
   const env = process.env;
   try {
-    const { claimId } = req.body || {};
+    const { claimId, checkAmount } = req.body || {};
+    if (checkAmount !== undefined) {
+      const chk = await checkPaymentBalance(env, Number(checkAmount) || 0);
+      return res.json({ ok: true, enough: chk.enough });
+    }
     if (!claimId) throw new Error("NO_CLAIM_ID");
     const token = await firestoreToken(env);
     const claim = await fsGet(env, token, `withdrawals/${claimId}`);
@@ -170,7 +200,24 @@ export default async function handler(req, res) {
     }
     const amount = num(claim, "amount");
     const to = str(claim, "walletAddress");
-    const sent = await sendJettons(env, to, amount);
+    const chk = await checkPaymentBalance(env, amount);
+    if (!chk.enough) {
+      await fsPatch(env, token, `withdrawals/${claimId}`, {
+        status: { stringValue: "pending" },
+        autoNote: { stringValue: "payment wallet balance insufficient" },
+      });
+      return res.json({ ok: false, status: "insufficient_balance" });
+    }
+    let sent;
+    try {
+      sent = await sendJettons(env, to, amount);
+    } catch (sendErr) {
+      await fsPatch(env, token, `withdrawals/${claimId}`, {
+        status: { stringValue: "pending" },
+        autoNote: { stringValue: "payout failed: " + String(sendErr.message || sendErr) },
+      }).catch(() => {});
+      return res.json({ ok: false, status: "payout_failed" });
+    }
     await fsPatch(env, token, `withdrawals/${claimId}`, {
       status: { stringValue: "completed" },
       payoutFrom: { stringValue: sent.from },
