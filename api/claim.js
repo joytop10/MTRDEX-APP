@@ -7,7 +7,7 @@
 import { Address, beginCell, toNano } from "@ton/core";
 import { mnemonicToPrivateKey, keyPairFromSeed } from "@ton/crypto";
 import { pbkdf2Sync, createHmac } from "node:crypto";
-import { TonClient, WalletContractV4, internal } from "@ton/ton";
+import { TonClient, WalletContractV4, WalletContractV5R1, WalletContractV3R2, internal } from "@ton/ton";
 
 const JETTON_TRANSFER_OP = 0x0f8a7ea5;
 process.env.JETTON_MASTER ||= "EQA5jr98D46J07_hHiJ2kK9pK1uM3gcDhxBXHj7j0Xr9xuys";
@@ -111,17 +111,21 @@ async function paymentKeyPair(env) {
 }
 
 
-// Check the payment wallet can actually pay: enough MTR for the amount
-// and enough TON for gas. Used before the user pays any fee, and again
-// before payout, so a claim fails cleanly instead of taking the fee
-// when the payment wallet is empty.
-async function checkPaymentBalance(env, amountMtr) {
+// The same seed can map to different wallet addresses depending on the
+// wallet version the app used (V5, V4, V3). Check every version and use
+// the one that actually holds the funds.
+async function paymentWalletCandidates(env) {
   const keyPair = await paymentKeyPair(env);
-  const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
-  const addr = wallet.address.toString();
+  const versions = [
+    { name: "v5r1", make: () => WalletContractV5R1.create({ workchain: 0, publicKey: keyPair.publicKey }) },
+    { name: "v4", make: () => WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey }) },
+    { name: "v3r2", make: () => WalletContractV3R2.create({ workchain: 0, publicKey: keyPair.publicKey }) },
+  ];
+  return versions.map(v => ({ ...v, keyPair, wallet: v.make() }));
+}
+
+async function walletBalances(env, addr) {
   const jettonMaster = Address.parse(env.JETTON_MASTER);
-  const decimals = Number(env.TOKEN_DECIMALS || 9);
-  const need = BigInt(Math.round(amountMtr * 10 ** decimals));
   let mtrBalance = 0n, tonBalance = 0n;
   try {
     const jr = await fetch(`https://tonapi.io/v2/accounts/${addr}/jettons/${jettonMaster.toString()}`);
@@ -131,15 +135,34 @@ async function checkPaymentBalance(env, amountMtr) {
     const ar = await fetch(`https://tonapi.io/v2/accounts/${addr}`);
     if (ar.ok) { const a = await ar.json(); tonBalance = BigInt(a.balance || 0); }
   } catch (e) {}
-  const enoughMtr = mtrBalance >= need;
-  const enoughTon = tonBalance >= toNano("0.06");
-  return { enough: enoughMtr && enoughTon, enoughMtr, enoughTon, address: addr, mtrBalance: Number(mtrBalance) / 10 ** decimals, tonBalance: Number(tonBalance) / 1e9 };
+  return { mtrBalance, tonBalance };
+}
+
+// Check the payment wallet can actually pay: enough MTR for the amount
+// and enough TON for gas, on whichever wallet version holds the funds.
+async function checkPaymentBalance(env, amountMtr) {
+  const decimals = Number(env.TOKEN_DECIMALS || 9);
+  const need = BigInt(Math.round(amountMtr * 10 ** decimals));
+  const candidates = await paymentWalletCandidates(env);
+  let best = null;
+  for (const c of candidates) {
+    const addr = c.wallet.address.toString();
+    const { mtrBalance, tonBalance } = await walletBalances(env, addr);
+    const enoughMtr = mtrBalance >= need;
+    const enoughTon = tonBalance >= toNano("0.06");
+    const entry = { ...c, address: addr, mtrBalance, tonBalance, enoughMtr, enoughTon,
+      enough: enoughMtr && enoughTon };
+    if (entry.enough) return { ...entry, mtrBalance: Number(mtrBalance) / 10 ** decimals, tonBalance: Number(tonBalance) / 1e9 };
+    if (!best || mtrBalance > best.mtrBalanceRaw) best = { ...entry, mtrBalanceRaw: mtrBalance };
+  }
+  return { ...best, mtrBalance: Number(best.mtrBalance) / 10 ** decimals, tonBalance: Number(best.tonBalance) / 1e9 };
 }
 
 async function sendJettons(env, toAddress, amountMtr) {
   const client = new TonClient({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
-  const keyPair = await paymentKeyPair(env);
-  const wallet = WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey });
+  const found = await checkPaymentBalance(env, amountMtr);
+  const keyPair = found.keyPair;
+  const wallet = found.wallet;
   const contract = client.open(wallet);
   const jettonMaster = Address.parse(env.JETTON_MASTER);
   // payment wallet's jetton wallet address
