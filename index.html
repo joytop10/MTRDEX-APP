@@ -1249,13 +1249,12 @@ body{padding-bottom:96px}
                 <div class="list-title" style="color:var(--gold);margin-bottom:0">📤 Withdraw MTR</div>
                 <div class="list-sub" id="withdrawMinLabel">Minimum withdraw: 10 MTR</div>
                 <input type="number" id="withdrawAmountInput" class="withdraw-input" placeholder="Enter amount to withdraw" step="any">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">
-                    <button type="button" class="main-btn" id="withdrawModeWithdrawBtn" onclick="setWithdrawMode('withdraw')">📤 WITHDRAW</button>
-                    <button type="button" class="main-btn btn-gold" id="withdrawModeClaimBtn" onclick="setWithdrawMode('claim')">⚡ CLAIM</button>
-                </div>
                 <div class="list-sub" id="withdrawModeInfo"></div>
                 <div class="list-sub" id="withdrawFeeLabel">Network fee: 0.2 TON (paid from your connected wallet)</div>
-                <button class="main-btn btn-gold" id="withdrawClaimBtn" onclick="handleWithdraw()">⚡ CLAIM INSTANT</button>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0">
+                    <button type="button" class="main-btn" id="withdrawModeWithdrawBtn" onclick="handleWithdraw('withdraw')">📤 WITHDRAW</button>
+                    <button type="button" class="main-btn btn-gold" id="withdrawModeClaimBtn" onclick="handleWithdraw('claim')">⚡ INSTANT CLAIM</button>
+                </div>
             </div>
         </div>
 
@@ -4834,23 +4833,17 @@ if (isOpen) {
 
 
 function setWithdrawMode(mode) {
-    withdrawMode = mode === "withdraw" ? "withdraw" : "claim";
-    const wBtn = document.getElementById("withdrawModeWithdrawBtn");
-    const cBtn = document.getElementById("withdrawModeClaimBtn");
     const info = document.getElementById("withdrawModeInfo");
     const fee = document.getElementById("withdrawFeeLabel");
-    const main = document.getElementById("withdrawClaimBtn");
-    if (wBtn) wBtn.classList.toggle("btn-gold", withdrawMode === "withdraw");
-    if (cBtn) cBtn.classList.toggle("btn-gold", withdrawMode === "claim");
-    if (withdrawMode === "claim") {
-        if (info) info.textContent = "⚡ Instant withdraw — tokens are sent to your verified wallet immediately.";
-        if (fee) fee.textContent = `Network fee: ${withdrawFeeTon} TON (paid from your connected wallet)`;
-        if (main) main.textContent = "⚡ CLAIM INSTANT";
-    } else {
-        if (info) info.textContent = `📤 Standard withdraw — tokens are sent to your verified wallet after ${withdrawDelayHours} hours.`;
-        if (fee) fee.textContent = "No network fee for standard withdraw.";
-        if (main) main.textContent = "📤 WITHDRAW";
-    }
+    if (info) info.textContent = `📤 WITHDRAW: tokens after ${withdrawDelayHours} hours, no fee.   ⚡ INSTANT CLAIM: tokens immediately.`;
+    if (fee) fee.textContent = `Instant claim network fee: ${withdrawFeeTon} TON (paid from your connected wallet)`;
+}
+
+function setWithdrawLoading(mode, loading) {
+    const wBtn = document.getElementById("withdrawModeWithdrawBtn");
+    const cBtn = document.getElementById("withdrawModeClaimBtn");
+    if (wBtn) { wBtn.disabled = loading; wBtn.textContent = loading && mode === "withdraw" ? "⏳ LOADING..." : "📤 WITHDRAW"; }
+    if (cBtn) { cBtn.disabled = loading; cBtn.textContent = loading && mode === "claim" ? "⏳ LOADING..." : "⚡ INSTANT CLAIM"; }
 }
 
 /* Standard withdraw: no fee, balance deducted now, payout due after
@@ -4867,8 +4860,7 @@ async function handleStandardWithdraw(amount) {
         return;
     }
     withdrawClaimBusy = true;
-    const btn = document.getElementById("withdrawClaimBtn");
-    if (btn) btn.disabled = true;
+    setWithdrawLoading("withdraw", true);
     const withdrawalRef = db.collection("withdrawals").doc();
     const nowMs = Date.now();
     const dueMs = nowMs + withdrawDelayHours * 3600000;
@@ -4906,11 +4898,11 @@ async function handleStandardWithdraw(amount) {
         else showNotice("Withdraw could not be submitted. Please try again.", "Withdraw Error");
     } finally {
         withdrawClaimBusy = false;
-        if (btn) btn.disabled = false;
+        setWithdrawLoading("withdraw", false);
     }
 }
 
-async function handleWithdraw() {
+async function handleWithdraw(mode) {
 if (isBanned) return;
 
 if (!isWithdrawOpen) {
@@ -4937,7 +4929,7 @@ if (maxWithdrawLimit > 0 && amount > maxWithdrawLimit) {
     return;
 }
 
-if (withdrawMode === "withdraw") { await handleStandardWithdraw(amount); return; }
+if (mode === "withdraw") { await handleStandardWithdraw(amount); return; }
 
 /* CLAIM flow (free-Firebase setup): user pays the TON network fee from
    their verified connected wallet to the admin address already configured
@@ -4959,6 +4951,20 @@ if (amount > Number(totalBalance || 0)) {
     showNotice("Insufficient MTR balance for this withdrawal.", "Insufficient Balance");
     return;
 }
+/* If the payment wallet cannot pay (MTR or gas TON finished), fail the
+   claim BEFORE taking any fee or deducting balance. */
+try {
+    const chkRes = await fetch("https://mtrdex-app.vercel.app/api/claim", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ checkAmount: amount })
+    });
+    const chk = await chkRes.json().catch(() => null);
+    if (chk && chk.ok && chk.enough === false) {
+        showNotice("Instant claim is temporarily unavailable. Please try standard WITHDRAW, or claim again later. No fee was taken.", "Claim Unavailable");
+        return;
+    }
+} catch (e) {}
 let feeAdminAddress = String(ADMIN_WALLET_ADDRESS || "").trim();
 if (!feeAdminAddress) {
     try {
@@ -4976,8 +4982,7 @@ if (!feeAdminAddress) {
 const address = verifiedWalletAddress;
 let feeBoc = "";
 withdrawClaimBusy = true;
-const claimBtn = document.getElementById("withdrawClaimBtn");
-if (claimBtn) claimBtn.disabled = true;
+setWithdrawLoading("claim", true);
 
 /* Record the claim BEFORE taking the fee. If anything fails after the
    fee is paid, this record (status fee_pending -> fee_paid) is what the
@@ -5002,7 +5007,7 @@ try {
     });
 } catch (e) {
     withdrawClaimBusy = false;
-    if (claimBtn) claimBtn.disabled = false;
+    setWithdrawLoading("claim", false);
     showNotice("Claim could not be started. No fee was taken. Please try again.", "Claim Error");
     return;
 }
@@ -5020,7 +5025,7 @@ try {
 } catch (e) {
     withdrawalRef.update({ status: "fee_cancelled" }).catch(() => {});
     withdrawClaimBusy = false;
-    if (claimBtn) claimBtn.disabled = false;
+    setWithdrawLoading("claim", false);
     showNotice("Fee payment was cancelled or failed. No balance was deducted.", "Claim Cancelled");
     return;
 }
@@ -5107,8 +5112,7 @@ try {
     }
 } finally {
     withdrawClaimBusy = false;
-    const cb = document.getElementById("withdrawClaimBtn");
-    if (cb) cb.disabled = false;
+    setWithdrawLoading("claim", false);
 }
 }
 
