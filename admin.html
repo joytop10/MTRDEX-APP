@@ -983,6 +983,22 @@
 
                 <hr style="border-color: rgba(255,255,255,0.1); margin: 18px 0;">
 
+                <div class="section-title">⛽ Withdraw Network Fee (TON)</div>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" step="any" min="0" id="withdrawFeeTonInput" class="form-control" style="margin-bottom:0;" placeholder="e.g. 0.2">
+                    <button class="main-btn btn-gold" onclick="saveWithdrawFeeTon()">Save Fee</button>
+                </div>
+
+                <hr style="border-color: rgba(255,255,255,0.1); margin: 18px 0;">
+
+                <div class="section-title">🕐 Standard Withdraw Delay (Hours)</div>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" step="any" min="0" id="withdrawDelayHoursInput" class="form-control" style="margin-bottom:0;" placeholder="e.g. 24">
+                    <button class="main-btn btn-gold" onclick="saveWithdrawDelayHours()">Save Delay</button>
+                </div>
+
+                <hr style="border-color: rgba(255,255,255,0.1); margin: 18px 0;">
+
                 <div class="section-title">💸 Maximum Withdrawal Limit (MTR)</div>
                 <div style="display: flex; gap: 10px;">
                     <input type="number" step="any" min="0" id="maxWithdrawInput" class="form-control" style="margin-bottom:0;" placeholder="e.g. 1000 (0 = Unlimited)">
@@ -1579,8 +1595,16 @@
             const matchedUser = allUsersData.find(u => String(u.id || "").trim() === String(w.userId || "").trim());
             const refInfo = getReferrerDisplayInfo(matchedUser ? matchedUser.referredBy : "", w.referredBy || w.referrerId || "", w.userId || "");
 
+            const feeTonVal = Number(w.feeTon || 0);
+            const dueText = w.payoutDueMs ? new Date(Number(w.payoutDueMs)).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : "";
+            const feeLineHtml = w.claim
+                ? `<br><span style="font-size:10px; color:var(--gold);">⚡ CLAIM (instant)</span><br><span style="font-size:10px; color:${(feeTonVal === 0 || w.feeBoc) ? 'var(--success)' : 'var(--warning)'};">⛽ Fee: ${feeTonVal} TON ${feeTonVal === 0 ? '' : (w.feeBoc ? '✓ paid' : '(no proof saved)')}</span>`
+                : `<br><span style="font-size:10px; color:var(--cyan, #22d3ee);">📤 WITHDRAW (standard)${dueText ? ` — pay after ${dueText}` : ""}</span>`;
+
             let actionButtonsHtml = "";
-            if (!w.status || status === 'pending') {
+            if (status === 'fee_paid') {
+                actionButtonsHtml = `<span style="color:var(--warning); font-size:11px; font-weight:bold;">⚠️ Fee paid, balance not deducted yet — check user balance before sending token</span>`;
+            } else if (!w.status || status === 'pending') {
                 actionButtonsHtml = `
                     <button class="main-btn btn-success" style="padding:4px 8px;" onclick="verifyTxPinAction(() => handleWithdrawAction('${escapeAttr(w.id)}', '${escapeAttr(w.userId)}', ${Number(w.amount || 0)}, 'approved'))">Approve</button>
                     <button class="main-btn btn-danger" style="padding:4px 8px;" onclick="verifyTxPinAction(() => handleWithdrawAction('${escapeAttr(w.id)}', '${escapeAttr(w.userId)}', ${Number(w.amount || 0)}, 'rejected'))">Reject</button>
@@ -1612,12 +1636,12 @@
                         <span style="font-size:10px; color:var(--text-muted);">${escapeHTML(refInfo.subText)}</span>
                     </td>
                     <td style="font-size:11px; color:var(--text-muted);">${escapeHTML(dateTimeText)}</td>
-                    <td style="color:var(--gold-light); font-weight:bold;">${Number(w.amount || 0).toFixed(4)} MTR</td>
+                    <td style="color:var(--gold-light); font-weight:bold;">${Number(w.amount || 0).toFixed(4)} MTR${feeLineHtml}</td>
                     <td style="font-size:11px;">
                         ${escapeHTML(w.walletAddress || "None")}
                         ${w.walletAddress ? `<button class="copy-mini-btn" onclick="copyToClipboard('${escapeAttr(w.walletAddress)}', 'Wallet Address')">Copy</button>` : ""}
                     </td>
-                    <td style="color:${statusColor}; font-weight:bold; text-transform:uppercase;">${escapeHTML(status)}</td>
+                    <td style="color:${statusColor}; font-weight:bold; text-transform:uppercase;">${escapeHTML(status === 'fee_paid' ? 'FEE PAID' : status)}</td>
                     <td><div class="action-btns">${actionButtonsHtml}</div></td>
                 </tr>
             `;
@@ -1643,7 +1667,10 @@
             });
 
             const completedList = filtered.filter(w => (w.status || "pending").toLowerCase() === "approved");
-            const incompleteList = filtered.filter(w => (w.status || "pending").toLowerCase() !== "approved");
+            const incompleteList = filtered.filter(w => {
+                const st = (w.status || "pending").toLowerCase();
+                return st !== "approved" && st !== "fee_pending" && st !== "fee_cancelled";
+            });
             const activeList = currentWithdrawMode === 'complete' ? completedList : incompleteList;
 
             const uniqueUsers = new Set(activeList.map(w => w.userId).filter(Boolean));
@@ -1851,6 +1878,8 @@
                     }
 
                     if (data.minWithdraw) document.getElementById('minWithdrawInput').value = data.minWithdraw;
+                    if (data.withdrawFeeTon !== undefined) document.getElementById('withdrawFeeTonInput').value = data.withdrawFeeTon;
+                    if (data.withdrawDelayHours !== undefined) document.getElementById('withdrawDelayHoursInput').value = data.withdrawDelayHours;
                     const maxWInput = document.getElementById('maxWithdrawInput');
                     if (data.maxWithdraw !== undefined && maxWInput && document.activeElement !== maxWInput) {
                         maxWInput.value = data.maxWithdraw;
@@ -1906,6 +1935,8 @@
                         paidMtr += Number(w.amount || 0);
                     } else if (st === "rejected") {
                         rejectedCount++;
+                    } else if (st === "fee_pending" || st === "fee_cancelled") {
+                        /* claim started but fee not paid / cancelled: not a real request yet */
                     } else {
                         pendingCount++;
                     }
@@ -2174,6 +2205,32 @@
             verifyTxPinAction(() => {
                 db.collection("settings").doc("config").set({ minWithdraw: minVal }, { merge: true })
                     .then(() => showAdminToast(`Minimum withdrawal set to ${minVal} MTR`))
+                    .catch(err => adminAlert("Error: " + err, "Error"));
+            });
+        }
+
+        function saveWithdrawFeeTon() {
+            let feeVal = parseFloat(document.getElementById('withdrawFeeTonInput').value);
+            if (isNaN(feeVal) || feeVal < 0) {
+                adminAlert("Enter a valid network fee in TON (e.g. 0.2).", "Invalid Fee");
+                return;
+            }
+            verifyTxPinAction(() => {
+                db.collection("settings").doc("config").set({ withdrawFeeTon: feeVal }, { merge: true })
+                    .then(() => showAdminToast(`Withdraw network fee set to ${feeVal} TON`))
+                    .catch(err => adminAlert("Error: " + err, "Error"));
+            });
+        }
+
+        function saveWithdrawDelayHours() {
+            let delayVal = parseFloat(document.getElementById('withdrawDelayHoursInput').value);
+            if (isNaN(delayVal) || delayVal < 0) {
+                adminAlert("Enter a valid delay in hours (e.g. 24).", "Invalid Delay");
+                return;
+            }
+            verifyTxPinAction(() => {
+                db.collection("settings").doc("config").set({ withdrawDelayHours: delayVal }, { merge: true })
+                    .then(() => showAdminToast(`Standard withdraw delay set to ${delayVal} hours`))
                     .catch(err => adminAlert("Error: " + err, "Error"));
             });
         }
