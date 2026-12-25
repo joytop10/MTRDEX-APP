@@ -181,6 +181,8 @@ async function sendJettons(env, toAddress, amountMtr, found) {
   const res = await fetch(
     `https://tonapi.io/v2/accounts/${wallet.address.toString()}/jettons/${jettonMaster.toString()}`);
   const info = await res.json();
+  if (!info.wallet_address?.address)
+    throw new Error("JETTON_WALLET_NOT_FOUND for " + wallet.address.toString());
   const jettonWallet = Address.parse(info.wallet_address.address);
   const decimals = Number(env.TOKEN_DECIMALS || 9);
   const amount = BigInt(Math.round(amountMtr * 10 ** decimals));
@@ -221,6 +223,8 @@ export default async function handler(req, res) {
     if (!claim) throw new Error("CLAIM_NOT_FOUND");
     if (str(claim, "status") === "completed")
       return res.json({ ok: true, status: "completed" });
+    if (str(claim, "status") === "processing")
+      return res.json({ ok: false, status: "processing" });
     if (str(claim, "status") !== "pending") throw new Error("CLAIM_NOT_PENDING");
     await fsPatch(env, token, `withdrawals/${claimId}`, {
       status: { stringValue: "processing" },
@@ -237,14 +241,21 @@ export default async function handler(req, res) {
     const to = str(claim, "walletAddress");
     let sent;
     try {
-      const candidates = await paymentWalletCandidates(env);
-      sent = await sendJettons(env, to, amount, candidates[0]);
+      // Send from the wallet version that actually holds the MTR + TON.
+      // The same seed maps to different addresses per wallet version
+      // (V5/V4/V3); always using the first candidate (V5) sent from an
+      // empty wallet, so every payout failed and the claim stayed Pending
+      // even though the balance check had found the funded wallet.
+      const found = await checkPaymentBalance(env, amount);
+      if (!found.enough)
+        throw new Error(`PAYMENT_WALLET_LOW MTR=${found.mtrBalance} TON=${found.tonBalance} wallet=${found.address}`);
+      sent = await sendJettons(env, to, amount, found);
     } catch (sendErr) {
       await fsPatch(env, token, `withdrawals/${claimId}`, {
         status: { stringValue: "pending" },
         autoNote: { stringValue: "payout failed: " + String(sendErr.message || sendErr) },
       }).catch(() => {});
-      return res.json({ ok: false, status: "payout_failed" });
+      return res.json({ ok: false, status: "payout_failed: " + String(sendErr.message || sendErr) });
     }
     await fsPatch(env, token, `withdrawals/${claimId}`, {
       status: { stringValue: "completed" },
