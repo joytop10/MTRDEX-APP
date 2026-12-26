@@ -1304,6 +1304,7 @@ body{padding-bottom:96px}
         <div class="modal-sub" id="walletModalSub">Your TON wallet details</div>
         <div class="copy-box" id="modalWalletAddr">-</div>
         <button class="main-btn btn-gold btn-small" id="copyWalletModalBtn" onclick="copyWalletAddress()">COPY ADDRESS</button>
+        <button class="main-btn btn-gold btn-small" id="verifyWalletModalBtn" style="margin-top:10px;display:none" onclick="closeWalletModal();verifyAccountWithFee()">VERIFY THIS WALLET</button>
         <button class="main-btn btn-connect btn-small" style="margin-top:10px" onclick="disconnectWallet()">DISCONNECT WALLET</button>
         <button class="modal-close" onclick="closeWalletModal()">CLOSE</button>
     </div>
@@ -2315,6 +2316,8 @@ if (liveAddress && walletConnected) {
     document.getElementById("walletModalSub").textContent = "Your TON wallet details";
     document.getElementById("modalWalletAddr").textContent = liveAddress;
     document.getElementById("copyWalletModalBtn").style.display = "block";
+    const verifyBtn = document.getElementById("verifyWalletModalBtn");
+    if (verifyBtn) verifyBtn.style.display = connectedWalletIsVerified() ? "none" : "block";
     document.getElementById("walletModal").style.display = "flex";
 
     updateUI();
@@ -2809,8 +2812,8 @@ if (conflict.blocked) {
     return;
 }
 
-if (isVerified) {
-    showToast("Account already verified", "success");
+if (isVerified && connectedWalletIsVerified()) {
+    showToast("This wallet is already verified", "success");
     return;
 }
 
@@ -4849,12 +4852,27 @@ function setWithdrawLoading(mode, loading) {
 /* Standard withdraw: no fee, balance deducted now, payout due after
    the admin-set delay (withdrawDelayHours). Admin completes it from
    the panel once the time is up. */
+function connectedWalletIsVerified() {
+    if (!walletConnected || !connectedWalletRawAddress) return false;
+    const raw = String(connectedWalletRawAddress).trim().toLowerCase();
+    const vRaw = String(verifiedWalletRaw || "").trim().toLowerCase();
+    if (raw && vRaw) return raw === vRaw;
+    return !!connectedWalletAddress && connectedWalletAddress === verifiedWalletAddress;
+}
+function requireVerifiedConnectedWallet() {
+    if (!walletConnected || !connectedWalletRawAddress) {
+        showNotice("Connect your wallet and verify it first. You can still claim mined MTR, but withdraw needs a verified connected wallet.", "Wallet Not Connected");
+        return false;
+    }
+    if (!connectedWalletIsVerified()) {
+        showNotice("This wallet is not verified yet. Tap your wallet and press VERIFY THIS WALLET, then withdraw.", "Verify This Wallet");
+        return false;
+    }
+    return true;
+}
 async function handleStandardWithdraw(amount) {
     if (withdrawClaimBusy) return;
-    if (!isVerified || !verifiedWalletAddress) {
-        showNotice("Verify your wallet first. Tokens are sent to your verified connected wallet.", "Wallet Not Verified");
-        return;
-    }
+    if (!requireVerifiedConnectedWallet()) return;
     if (amount > Number(totalBalance || 0)) {
         showNotice("Insufficient MTR balance for this withdrawal.", "Insufficient Balance");
         return;
@@ -4936,10 +4954,7 @@ if (mode === "withdraw") { await handleStandardWithdraw(amount); return; }
    in the admin panel; then the balance is deducted and a pending claim is
    recorded for token payout to that same verified wallet. No coin fee. */
 if (withdrawClaimBusy) return;
-if (!isVerified || !verifiedWalletAddress) {
-    showNotice("Verify your wallet first. Tokens are sent to your verified connected wallet.", "Wallet Not Verified");
-    return;
-}
+if (!requireVerifiedConnectedWallet()) return;
 if (!tonConnectUI) { try { await initTonConnectFast(); } catch (e) {} }
 const liveAddr = getLiveWalletAddress();
 if (!liveAddr) {
