@@ -4680,7 +4680,7 @@ if (isFailWallet) {
     return;
 }
 
-if (!isVerified) {
+if (!isVerified || (walletConnected && !connectedWalletIsVerified())) {
     const liveAddress = getLiveWalletAddress();
     if (!walletConnected && !liveAddress) {
         await handleWalletClick();
@@ -5681,9 +5681,17 @@ if (isVerified) {
             miningStartTime > 0 ? "Session Complete" : "Ready";
     }
 
-    button.className = "main-btn btn-gold";
-    button.textContent = miningStartTime > 0 ? "CLAIM" : "START MINING";
-    button.disabled = isVerifyingFee;
+    if (walletConnected && !connectedWalletIsVerified()) {
+        /* New wallet connected: ask for verification the normal way.
+           Disconnected users keep CLAIM below. */
+        button.className = "main-btn btn-gold";
+        button.textContent = `VERIFY WALLET (${verifyFeeAmount} TON)`;
+        button.disabled = isVerifyingFee;
+    } else {
+        button.className = "main-btn btn-gold";
+        button.textContent = miningStartTime > 0 ? "CLAIM" : "START MINING";
+        button.disabled = isVerifyingFee;
+    }
 
 } else if (walletConnected) {
     badge.textContent = isVerificationPending
