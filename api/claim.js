@@ -1,272 +1,955 @@
-// MASTER (MTR) automatic withdraw — Vercel serverless function (free Hobby plan)
-// Put this file in the repo as api/claim.js. Secrets go in Vercel
-// Environment Variables, NEVER in this file (the repo is public).
-// Flow: app creates a claim + user pays TON fee to admin address ->
-// this worker verifies the fee on-chain, then sends MTR jettons from the
-// payment wallet to the user's verified wallet, and marks the claim completed.
-import { Address, beginCell, toNano } from "@ton/core";
-import { mnemonicToPrivateKey, keyPairFromSeed } from "@ton/crypto";
-import { pbkdf2Sync, createHmac } from "node:crypto";
-import { TonClient, WalletContractV4, WalletContractV5R1, WalletContractV3R2, internal } from "@ton/ton";
+// MASTER MTR — Secure Automatic Claim API
+// File: api/claim.js
+// Node.js Vercel Serverless Function
+//
+// IMPORTANT:
+// Never put secrets in this file.
+// Configure all secrets in Vercel Environment Variables.
+
+import {
+  Address,
+  beginCell,
+  toNano
+} from "@ton/core";
+
+import {
+  mnemonicToPrivateKey,
+  keyPairFromSeed
+} from "@ton/crypto";
+
+import {
+  pbkdf2Sync,
+  createHmac
+} from "node:crypto";
+
+import {
+  TonClient,
+  WalletContractV4,
+  WalletContractV5R1,
+  WalletContractV3R2,
+  internal
+} from "@ton/ton";
 
 const JETTON_TRANSFER_OP = 0x0f8a7ea5;
-process.env.JETTON_MASTER ||= "EQA5jr98D46J07_hHiJ2kK9pK1uM3gcDhxBXHj7j0Xr9xuys";
-process.env.TOKEN_DECIMALS ||= "9";
-process.env.FIREBASE_PROJECT_ID ||= "mtrdex";
 
-async function firestoreToken(env) {
-  // Service-account JWT -> OAuth access token (RS256 via WebCrypto)
+const MASTER_JETTON =
+  process.env.JETTON_MASTER ||
+  "EQA5jr98D46J07_hHiJ2kK9pK1uM3gcDhxBXHj7j0Xr9xuys";
+
+const TOKEN_DECIMALS =
+  Number(process.env.TOKEN_DECIMALS || 9);
+
+const PROJECT_ID =
+  process.env.FIREBASE_PROJECT_ID || "mtrdex";
+
+const TONAPI = "https://tonapi.io/v2";
+
+const sleep = (ms) =>
+  new Promise(resolve => setTimeout(resolve, ms));
+
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) throw new Error("MISSING_ENV_" + name);
+  return value;
+}
+
+function rawAddress(value) {
+  return Address.parse(value).toRawString();
+}
+
+function firestoreValue(doc, key) {
+  return doc?.fields?.[key];
+}
+
+function str(doc, key) {
+  const v = firestoreValue(doc, key);
+  return v?.stringValue ?? "";
+}
+
+function num(doc, key) {
+  const v = firestoreValue(doc, key);
+  return Number(v?.doubleValue ?? v?.integerValue ?? 0);
+}
+
+function integerString(value) {
+  return String(Math.trunc(Number(value) || 0));
+}
+
+// Avoid floating-point errors when converting token amounts.
+function toTokenUnits(value, decimals = TOKEN_DECIMALS) {
+  const text = String(value).trim();
+
+  if (!/^\d+(\.\d+)?$/.test(text)) {
+    throw new Error("INVALID_TOKEN_AMOUNT");
+  }
+
+  const [whole, fraction = ""] = text.split(".");
+
+  if (fraction.length > decimals) {
+    throw new Error("TOO_MANY_DECIMAL_PLACES");
+  }
+
+  return (
+    BigInt(whole) * (10n ** BigInt(decimals)) +
+    BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0")
+  );
+}
+
+// --------------------------------------------------
+// FIRESTORE AUTHENTICATION
+// --------------------------------------------------
+
+function base64url(value) {
+  return Buffer.from(value)
+    .toString("base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+async function firestoreToken() {
+  const email = requiredEnv("FIREBASE_CLIENT_EMAIL");
+
+  const privateKey = requiredEnv("FIREBASE_PRIVATE_KEY")
+    .replace(/\\n/g, "\n")
+    .replace(/^["']|["']$/g, "");
+
   const now = Math.floor(Date.now() / 1000);
-  const enc = (o) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const unsigned = enc({ alg: "RS256", typ: "JWT" }) + "." + enc({
-    iss: env.FIREBASE_CLIENT_EMAIL,
-    scope: "https://www.googleapis.com/auth/datastore",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: now, exp: now + 3600,
-  });
-  // Keep only base64 characters: the env value may contain quotes,
-  // literal \n sequences or spaces depending on how it was pasted.
-  const pem = env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n")
-    .replace("-----BEGIN PRIVATE KEY-----", "").replace("-----END PRIVATE KEY-----", "")
-    .replace(/[^A-Za-z0-9+/=]/g, "");
+
+  const header = base64url(
+    JSON.stringify({ alg: "RS256", typ: "JWT" })
+  );
+
+  const payload = base64url(
+    JSON.stringify({
+      iss: email,
+      scope: "https://www.googleapis.com/auth/datastore",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600
+    })
+  );
+
+  const unsigned = `${header}.${payload}`;
+
   const key = await crypto.subtle.importKey(
-    "pkcs8", Uint8Array.from(atob(pem), (c) => c.charCodeAt(0)),
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
-  const jwt = unsigned + "." + btoa(String.fromCharCode(...new Uint8Array(sig)))
-    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${jwt}`,
-  });
-  const data = await res.json();
-  if (!data.access_token) throw new Error("FIREBASE_AUTH_FAILED");
+    "pkcs8",
+    Uint8Array.from(
+      Buffer.from(
+        privateKey
+          .replace("-----BEGIN PRIVATE KEY-----", "")
+          .replace("-----END PRIVATE KEY-----", "")
+          .replace(/\s/g, ""),
+        "base64"
+      )
+    ),
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      hash: "SHA-256"
+    },
+    false,
+    ["sign"]
+  );
+
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    key,
+    new TextEncoder().encode(unsigned)
+  );
+
+  const jwt =
+    unsigned + "." + base64url(Buffer.from(signature));
+
+  const response = await fetch(
+    "https://oauth2.googleapis.com/token",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      body:
+        "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" +
+        "&assertion=" + encodeURIComponent(jwt)
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.access_token) {
+    throw new Error("FIREBASE_AUTH_FAILED");
+  }
+
   return data.access_token;
 }
 
-function fsUrl(env, path) {
-  return `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+// --------------------------------------------------
+// FIRESTORE REST
+// --------------------------------------------------
+
+function fsUrl(path) {
+  return (
+    `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}` +
+    `/databases/(default)/documents/${path}`
+  );
 }
 
-async function fsGet(env, token, path) {
-  const res = await fetch(fsUrl(env, path), { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) return null;
-  return res.json();
-}
-
-async function fsPatch(env, token, path, fields) {
-  const mask = Object.keys(fields).map((k) => `updateMask.fieldPaths=${k}`).join("&");
-  const res = await fetch(`${fsUrl(env, path)}?${mask}`, {
-    method: "PATCH",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ fields }),
+async function fsGet(token, path) {
+  const response = await fetch(fsUrl(path), {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
   });
-  if (!res.ok) throw new Error("FIRESTORE_PATCH_FAILED");
-}
 
-const str = (doc, k) => doc?.fields?.[k]?.stringValue ?? "";
-const num = (doc, k) => Number(doc?.fields?.[k]?.doubleValue ?? doc?.fields?.[k]?.integerValue ?? 0);
+  if (response.status === 404) return null;
 
-// Verify the fee transaction: a TON transfer of >= feeTon to the admin
-// address from the user's wallet, matching the boc the app recorded.
-async function verifyFee(env, claim) {
-  const feeTon = num(claim, "feeTon");
-  if (feeTon <= 0) return true;
-  const adminRaw = Address.parse(env.ADMIN_FEE_ADDRESS).toRawString();
-  const userRaw = Address.parse(str(claim, "walletAddress")).toRawString();
-  const res = await fetch(`https://tonapi.io/v2/blockchain/accounts/${adminRaw}/transactions?limit=50`);
-  if (!res.ok) return false;
-  const data = await res.json();
-  const sinceMs = num(claim, "timestampMs") - 10 * 60 * 1000;
-  let amountTimeMatch = false;
-  for (const tx of data.transactions || []) {
-    const inMsg = tx.in_msg;
-    if (!inMsg) continue;
-    if (Number(inMsg.value || 0) < Math.round(feeTon * 1e9)) continue;
-    if (tx.utime * 1000 < sinceMs) continue;
-    if (inMsg.source?.address === userRaw) return true;
-    amountTimeMatch = true;
+  if (!response.ok) {
+    throw new Error("FIRESTORE_READ_FAILED");
   }
-  // Fee arrived at the admin address for the right amount after the
-  // claim started, even if the sender address spelling differs.
-  return amountTimeMatch;
+
+  return response.json();
 }
 
+async function fsPatch(token, path, fields, updateTime) {
+  const params = new URLSearchParams();
 
-// Some wallet apps give a 12-word BIP39 phrase instead of TON's 24 words.
-// Derive the same ed25519 key (SLIP-0010, path m/44'/607'/0') so both work.
+  for (const key of Object.keys(fields)) {
+    params.append("updateMask.fieldPaths", key);
+  }
+
+  // Optimistic concurrency protection.
+  if (updateTime) {
+    params.set("currentDocument.updateTime", updateTime);
+  }
+
+  const response = await fetch(
+    `${fsUrl(path)}?${params.toString()}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ fields })
+    }
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+
+    if (response.status === 409 || response.status === 400) {
+      throw new Error("CLAIM_LOCK_CONFLICT");
+    }
+
+    throw new Error(
+      "FIRESTORE_UPDATE_FAILED: " + errorText.slice(0, 300)
+    );
+  }
+
+  return response.json();
+}
+
+// --------------------------------------------------
+// TONAPI
+// --------------------------------------------------
+
+async function tonApi(path) {
+  const headers = {};
+
+  if (process.env.TONAPI_KEY) {
+    headers.Authorization = `Bearer ${process.env.TONAPI_KEY}`;
+  }
+
+  const response = await fetch(TONAPI + path, { headers });
+
+  if (!response.ok) {
+    throw new Error("TONAPI_ERROR_" + response.status);
+  }
+
+  return response.json();
+}
+
+async function getJettonBalance(ownerAddress) {
+  const owner = rawAddress(ownerAddress);
+  const master = Address.parse(MASTER_JETTON).toString();
+
+  const info = await tonApi(
+    `/accounts/${encodeURIComponent(owner)}/jettons/${encodeURIComponent(master)}`
+  );
+
+  return BigInt(info.balance || "0");
+}
+
+async function getTonBalance(ownerAddress) {
+  const owner = rawAddress(ownerAddress);
+
+  const info = await tonApi(
+    `/accounts/${encodeURIComponent(owner)}`
+  );
+
+  return BigInt(info.balance || "0");
+}
+
+// --------------------------------------------------
+// FEE VERIFICATION
+// --------------------------------------------------
+
+async function verifyFee(claim) {
+  const feeTon = num(claim, "feeTon");
+
+  if (feeTon <= 0) return true;
+
+  const adminAddress = rawAddress(
+    requiredEnv("ADMIN_FEE_ADDRESS")
+  );
+
+  const userAddress = rawAddress(
+    str(claim, "walletAddress")
+  );
+
+  const feeNano = toNano(String(feeTon));
+
+  const claimTime = num(claim, "timestampMs");
+
+  if (!claimTime) {
+    throw new Error("CLAIM_TIMESTAMP_MISSING");
+  }
+
+  // Keep the existing frontend BOC as an audit requirement.
+  // The actual payment is verified independently on-chain.
+  if (!str(claim, "feeBoc")) {
+    return false;
+  }
+
+  const transactions = await tonApi(
+    `/blockchain/accounts/${encodeURIComponent(adminAddress)}/transactions?limit=100`
+  );
+
+  for (const tx of transactions.transactions || []) {
+    const msg = tx.in_msg;
+
+    if (!msg) continue;
+
+    if (!msg.source?.address || !msg.destination?.address) {
+      continue;
+    }
+
+    let sender;
+    let destination;
+
+    try {
+      sender = rawAddress(msg.source.address);
+      destination = rawAddress(msg.destination.address);
+    } catch {
+      continue;
+    }
+
+    // Exact sender and exact fee destination.
+    if (sender !== userAddress) continue;
+    if (destination !== adminAddress) continue;
+
+    // Payment must be after the claim was created.
+    if (Number(tx.utime || 0) * 1000 < claimTime - 60_000) {
+      continue;
+    }
+
+    // Do not accept underpayments.
+    if (BigInt(msg.value || "0") < feeNano) continue;
+
+    return true;
+  }
+
+  return false;
+}
+
+// --------------------------------------------------
+// WALLET KEY DERIVATION
+// --------------------------------------------------
+
 function keyPairFromBip39(words) {
-  const seed = pbkdf2Sync(words.join(" "), "mnemonic", 2048, 64, "sha512");
-  let I = createHmac("sha512", "ed25519 seed").update(seed).digest();
-  let k = I.subarray(0, 32), c = I.subarray(32);
+  const seed = pbkdf2Sync(
+    words.join(" "),
+    "mnemonic",
+    2048,
+    64,
+    "sha512"
+  );
+
+  let I = createHmac("sha512", "ed25519 seed")
+    .update(seed)
+    .digest();
+
+  let key = I.subarray(0, 32);
+  let chain = I.subarray(32);
+
   for (const index of [44, 607, 0]) {
     const data = Buffer.alloc(37);
-    data[0] = 0; k.copy(data, 1);
+
+    data[0] = 0;
+    key.copy(data, 1);
     data.writeUInt32BE(index + 0x80000000, 33);
-    I = createHmac("sha512", c).update(data).digest();
-    k = I.subarray(0, 32); c = I.subarray(32);
+
+    I = createHmac("sha512", chain)
+      .update(data)
+      .digest();
+
+    key = I.subarray(0, 32);
+    chain = I.subarray(32);
   }
-  return keyPairFromSeed(k);
+
+  return keyPairFromSeed(key);
 }
 
-async function paymentKeyPair(env) {
-  const words = env.PAYMENT_WALLET_MNEMONIC.trim().split(/\s+/);
-  if (words.length === 12) return keyPairFromBip39(words);
+async function paymentKeyPair() {
+  const words = requiredEnv("PAYMENT_WALLET_MNEMONIC")
+    .trim()
+    .split(/\s+/);
+
+  if (words.length === 12) {
+    return keyPairFromBip39(words);
+  }
+
   return mnemonicToPrivateKey(words);
 }
 
+async function paymentWalletCandidates() {
+  const keyPair = await paymentKeyPair();
 
-// The same seed can map to different wallet addresses depending on the
-// wallet version the app used (V5, V4, V3). Check every version and use
-// the one that actually holds the funds.
-async function paymentWalletCandidates(env) {
-  const keyPair = await paymentKeyPair(env);
-  const versions = [
-    { name: "v5r1", make: () => WalletContractV5R1.create({ workchain: 0, publicKey: keyPair.publicKey }) },
-    { name: "v4", make: () => WalletContractV4.create({ workchain: 0, publicKey: keyPair.publicKey }) },
-    { name: "v3r2", make: () => WalletContractV3R2.create({ workchain: 0, publicKey: keyPair.publicKey }) },
+  return [
+    {
+      name: "v5r1",
+      wallet: WalletContractV5R1.create({
+        workchain: 0,
+        publicKey: keyPair.publicKey
+      }),
+      keyPair
+    },
+    {
+      name: "v4",
+      wallet: WalletContractV4.create({
+        workchain: 0,
+        publicKey: keyPair.publicKey
+      }),
+      keyPair
+    },
+    {
+      name: "v3r2",
+      wallet: WalletContractV3R2.create({
+        workchain: 0,
+        publicKey: keyPair.publicKey
+      }),
+      keyPair
+    }
   ];
-  return versions.map(v => ({ ...v, keyPair, wallet: v.make() }));
 }
 
-async function walletBalances(env, addr) {
-  const jettonMaster = Address.parse(env.JETTON_MASTER);
-  const [jr, ar] = await Promise.all([
-    fetch(`https://tonapi.io/v2/accounts/${addr}/jettons/${jettonMaster.toString()}`).catch(() => null),
-    fetch(`https://tonapi.io/v2/accounts/${addr}`).catch(() => null),
-  ]);
-  let mtrBalance = 0n, tonBalance = 0n;
-  try { if (jr && jr.ok) { const j = await jr.json(); mtrBalance = BigInt(j.balance || 0); } } catch (e) {}
-  try { if (ar && ar.ok) { const a = await ar.json(); tonBalance = BigInt(a.balance || 0); } } catch (e) {}
-  return { mtrBalance, tonBalance };
+// --------------------------------------------------
+// PAYMENT WALLET BALANCE
+// --------------------------------------------------
+
+async function checkPaymentBalance(amountMtr) {
+  const requiredMtr = toTokenUnits(amountMtr);
+
+  const candidates = await paymentWalletCandidates();
+
+  const results = await Promise.all(
+    candidates.map(async candidate => {
+      const address = candidate.wallet.address.toString();
+
+      const [mtrBalance, tonBalance] = await Promise.all([
+        getJettonBalance(address),
+        getTonBalance(address)
+      ]);
+
+      const enoughMtr = mtrBalance >= requiredMtr;
+
+      // Reserve TON for wallet transaction and Jetton gas.
+      const enoughTon = tonBalance >= toNano("0.15");
+
+      return {
+        ...candidate,
+        address,
+        mtrBalanceRaw: mtrBalance,
+        tonBalanceRaw: tonBalance,
+        enoughMtr,
+        enoughTon,
+        enough: enoughMtr && enoughTon
+      };
+    })
+  );
+
+  return (
+    results.find(item => item.enough) ||
+    results.sort((a, b) =>
+      a.mtrBalanceRaw > b.mtrBalanceRaw ? -1 : 1
+    )[0]
+  );
 }
 
-// Check the payment wallet can actually pay: enough MTR for the amount
-// and enough TON for gas, on whichever wallet version holds the funds.
-async function checkPaymentBalance(env, amountMtr) {
-  const decimals = Number(env.TOKEN_DECIMALS || 9);
-  const need = BigInt(Math.round(amountMtr * 10 ** decimals));
-  const candidates = await paymentWalletCandidates(env);
-  const first = candidates[0];
-  {
-    const addr = first.wallet.address.toString();
-    const { mtrBalance, tonBalance } = await walletBalances(env, addr);
-    const enoughMtr = mtrBalance >= need;
-    const enoughTon = tonBalance >= toNano("0.06");
-    if (enoughMtr && enoughTon) return { ...first, address: addr, mtrBalanceRaw: mtrBalance,
-      mtrBalance: Number(mtrBalance) / 10 ** decimals, tonBalance: Number(tonBalance) / 1e9,
-      enoughMtr, enoughTon, enough: true };
+// --------------------------------------------------
+// SEND JETTONS
+// --------------------------------------------------
+
+async function sendJettons(toAddress, amountMtr, found) {
+  const client = new TonClient({
+    endpoint: process.env.TONCENTER_ENDPOINT ||
+      "https://toncenter.com/api/v2/jsonRPC",
+    apiKey: process.env.TONCENTER_API_KEY || undefined
+  });
+
+  const contract = client.open(found.wallet);
+
+  const master = Address.parse(MASTER_JETTON);
+
+  const ownerAddress = found.wallet.address;
+
+  const info = await tonApi(
+    `/accounts/${encodeURIComponent(ownerAddress.toString())}` +
+    `/jettons/${encodeURIComponent(master.toString())}`
+  );
+
+  if (!info.wallet_address?.address) {
+    throw new Error("SENDER_JETTON_WALLET_NOT_FOUND");
   }
-  const entries = await Promise.all(candidates.map(async (c) => {
-    const addr = c.wallet.address.toString();
-    const { mtrBalance, tonBalance } = await walletBalances(env, addr);
-    const enoughMtr = mtrBalance >= need;
-    const enoughTon = tonBalance >= toNano("0.06");
-    return { ...c, address: addr, mtrBalanceRaw: mtrBalance,
-      mtrBalance: Number(mtrBalance) / 10 ** decimals,
-      tonBalance: Number(tonBalance) / 1e9,
-      enoughMtr, enoughTon, enough: enoughMtr && enoughTon };
-  }));
-  return entries.find(e => e.enough) ||
-    entries.sort((a, b) => (b.mtrBalanceRaw > a.mtrBalanceRaw ? 1 : -1))[0];
-}
 
-async function sendJettons(env, toAddress, amountMtr, found) {
-  const client = new TonClient({ endpoint: "https://toncenter.com/api/v2/jsonRPC" });
-  if (!found) found = await checkPaymentBalance(env, amountMtr);
-  const keyPair = found.keyPair;
-  const wallet = found.wallet;
-  const contract = client.open(wallet);
-  const jettonMaster = Address.parse(env.JETTON_MASTER);
-  // payment wallet's jetton wallet address
-  const res = await fetch(
-    `https://tonapi.io/v2/accounts/${wallet.address.toString()}/jettons/${jettonMaster.toString()}`);
-  const info = await res.json();
-  if (!info.wallet_address?.address)
-    throw new Error("JETTON_WALLET_NOT_FOUND for " + wallet.address.toString());
-  const jettonWallet = Address.parse(info.wallet_address.address);
-  const decimals = Number(env.TOKEN_DECIMALS || 9);
-  const amount = BigInt(Math.round(amountMtr * 10 ** decimals));
+  const jettonWallet = Address.parse(
+    info.wallet_address.address
+  );
+
+  const amount = toTokenUnits(amountMtr);
+
   const body = beginCell()
     .storeUint(JETTON_TRANSFER_OP, 32)
     .storeUint(BigInt(Date.now()), 64)
     .storeCoins(amount)
     .storeAddress(Address.parse(toAddress))
-    .storeAddress(wallet.address)
+    .storeAddress(ownerAddress)
     .storeBit(0)
-    .storeCoins(toNano("0.01"))
+    .storeCoins(toNano("0.02"))
     .storeBit(0)
     .endCell();
+
   const seqno = await contract.getSeqno();
+
   await contract.sendTransfer({
-    seqno, secretKey: keyPair.secretKey,
-    messages: [internal({ to: jettonWallet, value: toNano("0.05"), body })],
+    seqno,
+    secretKey: found.keyPair.secretKey,
+    messages: [
+      internal({
+        to: jettonWallet,
+        value: toNano("0.08"),
+        body
+      })
+    ]
   });
-  return { from: wallet.address.toString(), seqno };
+
+  return {
+    from: ownerAddress.toString(),
+    seqno,
+    amountRaw: amount.toString()
+  };
 }
 
+// --------------------------------------------------
+// PAYOUT CONFIRMATION
+// --------------------------------------------------
+
+async function waitForRecipientBalance(
+  recipient,
+  balanceBefore,
+  amountRaw,
+  maxWaitMs = 20_000
+) {
+  const requiredBalance =
+    balanceBefore + BigInt(amountRaw);
+
+  const started = Date.now();
+
+  while (Date.now() - started < maxWaitMs) {
+    await sleep(3000);
+
+    try {
+      const current = await getJettonBalance(recipient);
+
+      if (current >= requiredBalance) {
+        return {
+          confirmed: true,
+          balance: current.toString()
+        };
+      }
+    } catch (error) {
+      // Temporary indexer/network error.
+    }
+  }
+
+  return {
+    confirmed: false,
+    balance: null
+  };
+}
+
+// --------------------------------------------------
+// CLAIM PROCESSING
+// --------------------------------------------------
+
+async function confirmExistingClaim(token, claimId, claim) {
+  const recipient = str(claim, "walletAddress");
+
+  const before = BigInt(
+    str(claim, "recipientBalanceBefore") || "0"
+  );
+
+  const amountRaw = str(claim, "payoutAmountRaw");
+
+  if (!amountRaw) {
+    return {
+      ok: false,
+      status: str(claim, "status")
+    };
+  }
+
+  const result = await waitForRecipientBalance(
+    recipient,
+    before,
+    amountRaw,
+    20_000
+  );
+
+  if (!result.confirmed) {
+    return {
+      ok: false,
+      status: "confirming",
+      message: "Payout broadcast. Waiting for wallet confirmation."
+    };
+  }
+
+  await fsPatch(token, `withdrawals/${claimId}`, {
+    status: { stringValue: "completed" },
+    completedAtMs: {
+      integerValue: String(Date.now())
+    },
+    recipientBalanceAfter: {
+      stringValue: result.balance
+    },
+    autoNote: {
+      stringValue: "Recipient Jetton balance increase detected."
+    }
+  });
+
+  return {
+    ok: true,
+    status: "completed"
+  };
+}
+
+// --------------------------------------------------
+// MAIN HANDLER
+// --------------------------------------------------
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-  if (req.method === "OPTIONS") return res.status(200).end();
-  if (req.method !== "POST") return res.status(200).send("MASTER (MTR) auto withdraw v24");
-  const env = process.env;
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
+
+  if (req.method !== "POST") {
+    return res.status(405).json({
+      ok: false,
+      error: "METHOD_NOT_ALLOWED"
+    });
+  }
+
   try {
     const { claimId, checkAmount } = req.body || {};
+
+    // Existing frontend balance-check endpoint.
     if (checkAmount !== undefined) {
-      const chk = await checkPaymentBalance(env, Number(checkAmount) || 0);
-      return res.json({ ok: true, enough: chk.enough, enoughMtr: chk.enoughMtr, enoughTon: chk.enoughTon, paymentWallet: chk.address, mtrBalance: chk.mtrBalance, tonBalance: chk.tonBalance });
-    }
-    if (!claimId) throw new Error("NO_CLAIM_ID");
-    const token = await firestoreToken(env);
-    const claim = await fsGet(env, token, `withdrawals/${claimId}`);
-    if (!claim) throw new Error("CLAIM_NOT_FOUND");
-    if (str(claim, "status") === "completed")
-      return res.json({ ok: true, status: "completed" });
-    if (str(claim, "status") === "processing")
-      return res.json({ ok: false, status: "processing" });
-    if (str(claim, "status") !== "pending") throw new Error("CLAIM_NOT_PENDING");
-    await fsPatch(env, token, `withdrawals/${claimId}`, {
-      status: { stringValue: "processing" },
-    });
-    const feeOk = await verifyFee(env, claim);
-    if (!feeOk) {
-      await fsPatch(env, token, `withdrawals/${claimId}`, {
-        status: { stringValue: "pending" },
-        autoNote: { stringValue: "fee not verified yet" },
+      const amount = Number(checkAmount);
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error("INVALID_CHECK_AMOUNT");
+      }
+
+      const wallet = await checkPaymentBalance(amount);
+
+      return res.status(200).json({
+        ok: true,
+        enough: wallet.enough,
+        enoughMtr: wallet.enoughMtr,
+        enoughTon: wallet.enoughTon,
+        mtrBalance:
+          Number(wallet.mtrBalanceRaw) / (10 ** TOKEN_DECIMALS),
+        tonBalance:
+          Number(wallet.tonBalanceRaw) / 1e9
       });
-      return res.json({ ok: false, status: "fee_pending" });
     }
+
+    if (
+      typeof claimId !== "string" ||
+      !/^[A-Za-z0-9_-]{1,150}$/.test(claimId)
+    ) {
+      throw new Error("INVALID_CLAIM_ID");
+    }
+
+    const token = await firestoreToken();
+
+    const path = `withdrawals/${claimId}`;
+
+    let claim = await fsGet(token, path);
+
+    if (!claim) {
+      throw new Error("CLAIM_NOT_FOUND");
+    }
+
+    let status = str(claim, "status");
+
+    if (status === "completed") {
+      return res.json({
+        ok: true,
+        status: "completed"
+      });
+    }
+
+    // Never send a second payout for an existing attempt.
+    if (
+      status === "confirming" ||
+      status === "sending"
+    ) {
+      if (status === "sending") {
+        return res.json({
+          ok: false,
+          status: "sending",
+          message: "Existing payout attempt requires reconciliation."
+        });
+      }
+
+      return res.json(
+        await confirmExistingClaim(token, claimId, claim)
+      );
+    }
+
+    if (status === "processing") {
+      return res.json({
+        ok: false,
+        status: "processing"
+      });
+    }
+
+    if (status !== "pending") {
+      throw new Error("CLAIM_NOT_PENDING");
+    }
+
     const amount = num(claim, "amount");
-    const to = str(claim, "walletAddress");
-    let sent;
-    try {
-      // Send from the wallet version that actually holds the MTR + TON.
-      // The same seed maps to different addresses per wallet version
-      // (V5/V4/V3); always using the first candidate (V5) sent from an
-      // empty wallet, so every payout failed and the claim stayed Pending
-      // even though the balance check had found the funded wallet.
-      const found = await checkPaymentBalance(env, amount);
-      if (!found.enough)
-        throw new Error(`PAYMENT_WALLET_LOW MTR=${found.mtrBalance} TON=${found.tonBalance} wallet=${found.address}`);
-      sent = await sendJettons(env, to, amount, found);
-    } catch (sendErr) {
-      await fsPatch(env, token, `withdrawals/${claimId}`, {
-        status: { stringValue: "pending" },
-        autoNote: { stringValue: "payout failed: " + String(sendErr.message || sendErr) },
-      }).catch(() => {});
-      return res.json({ ok: false, status: "payout_failed: " + String(sendErr.message || sendErr) });
+    const recipient = str(claim, "walletAddress");
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new Error("INVALID_CLAIM_AMOUNT");
     }
-    await fsPatch(env, token, `withdrawals/${claimId}`, {
-      status: { stringValue: "completed" },
-      payoutFrom: { stringValue: sent.from },
-      payoutSeqno: { integerValue: String(sent.seqno) },
-      completedAtMs: { integerValue: String(Date.now()) },
+
+    if (!recipient) {
+      throw new Error("RECIPIENT_WALLET_MISSING");
+    }
+
+    Address.parse(recipient);
+
+    // ------------------------------------------------
+    // ATOMIC CLAIM LOCK
+    // ------------------------------------------------
+
+    try {
+      await fsPatch(
+        token,
+        path,
+        {
+          status: { stringValue: "processing" },
+          processingStartedAtMs: {
+            integerValue: String(Date.now())
+          }
+        },
+        claim.updateTime
+      );
+    } catch (error) {
+      return res.status(409).json({
+        ok: false,
+        status: "processing",
+        error: "CLAIM_ALREADY_LOCKED"
+      });
+    }
+
+    claim = await fsGet(token, path);
+
+    // ------------------------------------------------
+    // VERIFY FEE
+    // ------------------------------------------------
+
+    const feeOk = await verifyFee(claim);
+
+    if (!feeOk) {
+      await fsPatch(token, path, {
+        status: { stringValue: "pending" },
+        autoNote: {
+          stringValue: "TON fee not verified."
+        }
+      });
+
+      return res.json({
+        ok: false,
+        status: "fee_pending"
+      });
+    }
+
+    // ------------------------------------------------
+    // CHECK FUNDED WALLET
+    // ------------------------------------------------
+
+    const found = await checkPaymentBalance(amount);
+
+    if (!found.enough) {
+      await fsPatch(token, path, {
+        status: { stringValue: "pending" },
+        autoNote: {
+          stringValue: "Payment wallet has insufficient balance."
+        }
+      });
+
+      return res.json({
+        ok: false,
+        status: "payout_failed",
+        error: "PAYMENT_WALLET_LOW"
+      });
+    }
+
+    // ------------------------------------------------
+    // RECORD RECIPIENT BASELINE BEFORE PAYOUT
+    // ------------------------------------------------
+
+    const recipientBalanceBefore =
+      await getJettonBalance(recipient);
+
+    const amountRaw = toTokenUnits(amount);
+
+    // Save sending state BEFORE broadcasting.
+    // If server crashes during broadcast, do not blindly retry.
+    await fsPatch(token, path, {
+      status: { stringValue: "sending" },
+      payoutFrom: {
+        stringValue: found.address
+      },
+      payoutWalletVersion: {
+        stringValue: found.name
+      },
+      payoutAmountRaw: {
+        stringValue: amountRaw.toString()
+      },
+      recipientBalanceBefore: {
+        stringValue: recipientBalanceBefore.toString()
+      },
+      payoutStartedAtMs: {
+        integerValue: String(Date.now())
+      }
     });
-    return res.json({ ok: true, status: "completed" });
-  } catch (e) {
-    return res.status(500).json({ ok: false, error: String(e.message || e) });
+
+    // ------------------------------------------------
+    // BROADCAST JETTON TRANSFER
+    // ------------------------------------------------
+
+    let sent;
+
+    try {
+      sent = await sendJettons(
+        recipient,
+        amount,
+        found
+      );
+    } catch (error) {
+      // Do not automatically reset to pending.
+      // A timeout may happen after the network accepted
+      // the signed message.
+      await fsPatch(token, path, {
+        status: { stringValue: "confirming" },
+        autoNote: {
+          stringValue:
+            "Broadcast result uncertain. Manual reconciliation required: " +
+            String(error.message || error).slice(0, 250)
+        }
+      }).catch(() => {});
+
+      return res.json({
+        ok: false,
+        status: "confirming",
+        message: "Checking the payout. Do not submit another claim."
+      });
+    }
+
+    // ------------------------------------------------
+    // SAVE BROADCAST DETAILS
+    // ------------------------------------------------
+
+    await fsPatch(token, path, {
+      status: { stringValue: "confirming" },
+      payoutSeqno: {
+        integerValue: String(sent.seqno)
+      },
+      payoutFrom: {
+        stringValue: sent.from
+      },
+      payoutBroadcastAtMs: {
+        integerValue: String(Date.now())
+      },
+      autoNote: {
+        stringValue: "Jetton transfer broadcast. Waiting for confirmation."
+      }
+    });
+
+    // ------------------------------------------------
+    // CHECK RECIPIENT BALANCE
+    // ------------------------------------------------
+
+    const confirmation = await waitForRecipientBalance(
+      recipient,
+      recipientBalanceBefore,
+      amountRaw.toString(),
+      20_000
+    );
+
+    if (!confirmation.confirmed) {
+      return res.json({
+        ok: false,
+        status: "confirming",
+        message: "Transfer sent. Waiting for confirmation."
+      });
+    }
+
+    // ------------------------------------------------
+    // COMPLETE ONLY AFTER BALANCE CHANGE
+    // ------------------------------------------------
+
+    await fsPatch(token, path, {
+      status: { stringValue: "completed" },
+      completedAtMs: {
+        integerValue: String(Date.now())
+      },
+      recipientBalanceAfter: {
+        stringValue: confirmation.balance
+      },
+      autoNote: {
+        stringValue: "Recipient Jetton balance increase detected."
+      }
+    });
+
+    return res.json({
+      ok: true,
+      status: "completed"
+    });
+
+  } catch (error) {
+    console.error("MASTER MTR CLAIM ERROR:", error);
+
+    return res.status(500).json({
+      ok: false,
+      error: String(error.message || error)
+    });
   }
 }
